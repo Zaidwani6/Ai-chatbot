@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   const models = process.env.GEMINI_TTS_MODEL
     ? [process.env.GEMINI_TTS_MODEL]
     : ["gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts"];
-  const prompt = `Say this in a warm, playful, natural conversational Hinglish tone, like a funny desi friend talking on a call. Speak only the transcript, nothing else:\n\n${text}`;
+  const prompt = `Say this in a warm, playful, natural conversational Hinglish tone at a brisk, lively pace with no long pauses, like a funny desi friend talking on a call. Speak only the transcript, nothing else:\n\n${text}`;
 
   for (const model of models) {
     try {
