@@ -145,8 +145,10 @@ export async function POST(req: NextRequest) {
   }
 
   let messages: ChatMessage[];
+  let voiceMode = false;
   try {
     const body = await req.json();
+    voiceMode = body.voice === true;
     messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
     if (messages.length === 0) throw new Error("empty");
   } catch {
@@ -155,7 +157,8 @@ export async function POST(req: NextRequest) {
 
   const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
   const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
-  const systemPrompt = familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT;
+  const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA: Sirf max 2 chhote sentences, total max ~35 words. Plain spoken Hinglish, jaise phone pe baat ho rahi ho. Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi. Technical sawal ho toh bhi 2 sentences me core jawab, detail text chat ke liye chhod do. Ek chhota sawal puchh sakte ho taaki baat aage badhe." : "";
+  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + VOICE_RULE;
   const sanitizeRoast = (t: string) => t
     .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
     .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
@@ -189,7 +192,7 @@ export async function POST(req: NextRequest) {
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction: systemPrompt },
+            config: { systemInstruction: systemPrompt, ...(voiceMode ? { maxOutputTokens: 180 } : {}) },
           });
           let buffered = "";
           for await (const chunk of response) {

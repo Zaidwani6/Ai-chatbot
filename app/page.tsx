@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
-type Mood = "idle" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy" | "surprised";
+type Mood = "idle" | "listening" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy" | "surprised";
 const MOOD_LABEL: Record<Mood, string> = {
-  idle: "CuteBot · ready", thinking: "Soch raha hai…", talking: "Bol raha hai",
+  idle: "CuteBot · ready", listening: "Sun raha hai…", thinking: "Soch raha hai…", talking: "Bol raha hai",
   happy: "Khush hai", angry: "Kadak gussa!", laugh: "Has raha hai",
   sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…", surprised: "Abe ye kya bol diya?!",
 };
@@ -21,6 +21,7 @@ function Robot({ mood, compact }: { mood: Mood; compact?: boolean }) {
     angry ? "M168 232 Q200 214 232 232" :
     mood === "sad" ? "M172 238 Q200 218 228 238" :
     mood === "thinking" ? "M182 230 Q200 224 218 230" :
+    mood === "listening" ? "M190 226 Q200 218 210 226 Q200 240 190 226 Z" :
     mood === "laugh" ? "M164 220 Q200 262 236 220 Q200 238 164 220 Z" :
     sleepy ? "M188 230 Q200 238 212 230" : mood === "surprised" ? "M188 222 Q200 212 212 222 Q200 244 188 222 Z" :
     "M170 222 Q200 248 230 222";
@@ -129,6 +130,26 @@ function Robot({ mood, compact }: { mood: Mood; compact?: boolean }) {
   );
 }
 
+
+/* ---------------- Voice mode (Web Speech API, free, on-device browser voices) ---------------- */
+type VoiceState = "idle" | "listening" | "thinking" | "speaking" | "error";
+function speechCtor(): any {
+  if (typeof window === "undefined") return null;
+  const w = window as any;
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null;
+}
+function cleanForSpeech(t: string): string {
+  return t.replace(/```[\s\S]*?```/g, " code text chat me dekh lena. ")
+    .replace(/[*_#>`~|]/g, " ").replace(/https?:\/\/\S+/g, "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+    .replace(/\s+/g, " ").trim();
+}
+function pickVoice(): SpeechSynthesisVoice | null {
+  const vs = window.speechSynthesis?.getVoices() ?? [];
+  return vs.find(v => /^hi[-_]IN/i.test(v.lang)) || vs.find(v => /^en[-_]IN/i.test(v.lang))
+    || vs.find(v => /^hi/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || vs[0] || null;
+}
+
 const SUGGESTIONS = [
   "Explain EC2 vs Lambda — which should I pick?",
   "10 Linux commands every DevOps engineer uses daily",
@@ -148,6 +169,19 @@ export default function Home() {
   const abortRef = useRef<AbortController | null>(null);
   const [mood, setMood] = useState<Mood>("idle");
   const moodTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [voiceState, setVoiceState] = useState<VoiceState>("idle");
+  const [voiceText, setVoiceText] = useState("");
+  const [voiceReply, setVoiceReply] = useState("");
+  const messagesRef = useRef<Message[]>([]);
+  const voiceOpenRef = useRef(false);
+  const recogRef = useRef<any>(null);
+  const voiceAbortRef = useRef<AbortController | null>(null);
+  const speakQueueRef = useRef(0);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const streamDoneRef = useRef(true);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+  useEffect(() => { voiceOpenRef.current = voiceOpen; }, [voiceOpen]);
   function setMoodFor(m: Mood, ms = 4500) {
     setMood(m);
     if (moodTimer.current) clearTimeout(moodTimer.current);
@@ -235,6 +269,146 @@ export default function Home() {
     }
   }
 
+
+  function stopVoiceAll() {
+    try { recogRef.current?.abort(); } catch {}
+    recogRef.current = null;
+    try { window.speechSynthesis?.cancel(); } catch {}
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    voiceAbortRef.current?.abort();
+    speakQueueRef.current = 0;
+  }
+  function exitVoice() { stopVoiceAll(); setVoiceOpen(false); setVoiceState("idle"); setMood("idle"); }
+
+  function maybeListenAgain() {
+    if (voiceOpenRef.current && streamDoneRef.current && speakQueueRef.current === 0) {
+      setTimeout(() => { if (voiceOpenRef.current) startListening(); }, 350);
+    }
+  }
+  function speakSentence(text: string) {
+    const clean = cleanForSpeech(text);
+    if (!clean || !("speechSynthesis" in window)) return;
+    const u = new SpeechSynthesisUtterance(clean);
+    const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "hi-IN";
+    u.rate = 1.05; u.pitch = 1.0;
+    speakQueueRef.current += 1;
+    setVoiceState("speaking"); setMood("talking");
+    u.onend = u.onerror = () => {
+      speakQueueRef.current = Math.max(0, speakQueueRef.current - 1);
+      if (speakQueueRef.current === 0) { setMood("idle"); maybeListenAgain(); }
+    };
+    window.speechSynthesis.speak(u);
+  }
+
+  // Natural server voice: ONE request per reply (free quota is small).
+  // Falls back to browser voice only if the server voice fails.
+  async function speakReply(text: string) {
+    const clean = cleanForSpeech(text);
+    if (!clean) { maybeListenAgain(); return; }
+    setVoiceState("thinking"); setMood("thinking");
+    try {
+      const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: clean }) });
+      if (!res.ok) throw new Error("tts");
+      const blob = await res.blob();
+      if (!voiceOpenRef.current) return;
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audioRef.current = audio;
+      speakQueueRef.current = 1;
+      setVoiceState("speaking"); setMood("talking");
+      audio.onended = audio.onerror = () => {
+        URL.revokeObjectURL(url); audioRef.current = null; speakQueueRef.current = 0;
+        setMood("idle"); maybeListenAgain();
+      };
+      await audio.play();
+    } catch {
+      if (!voiceOpenRef.current) return;
+      speakQueueRef.current = 0;
+      speakSentence(clean); // browser-voice fallback
+      if (speakQueueRef.current === 0) maybeListenAgain();
+    }
+  }
+
+  async function sendVoice(question: string) {
+    const q = question.trim(); if (!q) { setVoiceState("idle"); return; }
+    const history: Message[] = [...messagesRef.current, { role: "user", content: q }];
+    setMessages([...history, { role: "assistant", content: "" }]);
+    setVoiceText(q); setVoiceReply(""); setVoiceState("thinking"); setMood("thinking");
+    streamDoneRef.current = false;
+    const controller = new AbortController(); voiceAbortRef.current = controller;
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    let answer = "";
+    try {
+      const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messages: history, voice: true }), signal: controller.signal });
+      if (!res.ok || !res.body) throw new Error("busy");
+      const reader = res.body.getReader(); const decoder = new TextDecoder();
+      for (;;) {
+        const chunk = await reader.read(); if (chunk.done) break;
+        answer += decoder.decode(chunk.value, { stream: true });
+        setMessages([...history, { role: "assistant", content: answer }]);
+        setVoiceReply(answer);
+      }
+      if (answer.trim()) await speakReply(answer);
+      else { setVoiceReply("AI is busy, phir se bolo."); await speakReply("AI busy hai, phir se bolo."); }
+    } catch {
+      if (voiceOpenRef.current) { setVoiceReply("Kuch gadbad ho gayi, phir se bolo."); setVoiceState("idle"); setMood("sad"); }
+    } finally {
+      clearTimeout(timeout); streamDoneRef.current = true; voiceAbortRef.current = null;
+      if (speakQueueRef.current === 0 && voiceOpenRef.current) maybeListenAgain();
+    }
+  }
+
+  function startListening() {
+    const Ctor = speechCtor();
+    if (!Ctor) { setVoiceState("error"); return; }
+    try { window.speechSynthesis?.cancel(); } catch {}
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    speakQueueRef.current = 0;
+    const recog = new Ctor();
+    recogRef.current = recog;
+    recog.lang = "hi-IN"; recog.interimResults = true; recog.continuous = false; recog.maxAlternatives = 1;
+    let finalText = "";
+    recog.onresult = (e: any) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      setVoiceText((finalText + interim).trim());
+    };
+    recog.onerror = (e: any) => {
+      if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
+        setVoiceState("error"); setVoiceText("Mic permission band hai — browser settings me microphone allow karo.");
+      } else if (voiceOpenRef.current && !finalText.trim()) { setVoiceState("idle"); setMood("idle"); }
+    };
+    recog.onend = () => {
+      recogRef.current = null;
+      if (!voiceOpenRef.current) return;
+      if (finalText.trim()) sendVoice(finalText);
+      else { setVoiceState("idle"); setMood("idle"); }
+    };
+    setVoiceText(""); setVoiceReply(""); setVoiceState("listening"); setMood("listening");
+    try { recog.start(); } catch { setVoiceState("idle"); }
+  }
+
+  function openVoice() {
+    setVoiceOpen(true); setVoiceText(""); setVoiceReply("");
+    if (!speechCtor() || !("speechSynthesis" in window)) { setVoiceState("error"); return; }
+    setVoiceState("idle");
+    // Prime voices list (loads async in Chrome).
+    try { window.speechSynthesis.getVoices(); } catch {}
+  }
+  function voiceButtonTap() {
+    if (voiceState === "listening") { try { recogRef.current?.stop(); } catch {} return; }
+    if (voiceState === "speaking" || voiceState === "thinking") {
+      // Interrupt: stop talking/thinking and listen right away.
+      stopVoiceAll(); streamDoneRef.current = true; startListening(); return;
+    }
+    startListening();
+  }
+
   function copy(text: string, index: number) {
     navigator.clipboard.writeText(text);
     setCopied(index);
@@ -306,6 +480,10 @@ export default function Home() {
 
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <div style={{ display: "flex", gap: 10, border: "1px solid var(--border)", borderRadius: 16, padding: 8, background: "var(--card)", boxShadow: "var(--shadow)" }}>
+          <button type="button" onClick={openVoice} aria-label="Voice mode — bol ke baat karo"
+            style={{ border: "none", borderRadius: 12, padding: "0 16px", minHeight: 44, background: "var(--text)", color: "var(--card)", fontWeight: 800, fontSize: 15, flexShrink: 0, cursor: "pointer" }}>
+            🎙 Voice
+          </button>
           <textarea
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -328,6 +506,34 @@ export default function Home() {
           CuteBot · Answers can be wrong — verify before using in production.
         </p>
       </form>
+
+      {voiceOpen && (
+        <div className="voice-overlay" role="dialog" aria-label="CuteBot voice mode">
+          <button className="voice-exit" onClick={exitVoice} aria-label="Exit voice mode">✕ Band karo</button>
+          <Robot mood={mood} />
+          <div className="voice-status">
+            {voiceState === "listening" ? "Sun raha hoon… bolo" :
+             voiceState === "thinking" ? "Soch raha hoon…" :
+             voiceState === "speaking" ? "Bol raha hoon — rokne ke liye mic dabao" :
+             voiceState === "error" ? "Voice is browser me support nahi hai" :
+             "Mic dabao aur bolo"}
+          </div>
+          {voiceState === "error" ? (
+            <p className="voice-note">Is browser me voice chat nahi chalega (iPhone Safari me limited hai). Android Chrome ya desktop Chrome/Edge me kholo — text chat yahi chal raha hai.</p>
+          ) : (
+            <>
+              {voiceText && <p className="voice-you">“{voiceText}”</p>}
+              {voiceReply && <p className="voice-reply">{voiceReply}</p>}
+            </>
+          )}
+          <button className={`voice-mic ${voiceState === "listening" ? "listening" : ""}`}
+            onClick={voiceButtonTap} disabled={voiceState === "error"}
+            aria-label={voiceState === "listening" ? "Stop listening" : voiceState === "speaking" ? "Interrupt and talk" : "Tap to talk"}>
+            {voiceState === "listening" ? "■" : "🎙"}
+          </button>
+          <p className="voice-note">Hindi / Hinglish / English — jaise bolo, chalega. Jawab ke baad bot khud sunne lagega.</p>
+        </div>
+      )}
     </main>
   );
 }
