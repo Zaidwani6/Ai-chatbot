@@ -144,7 +144,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [dark, setDark] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const chatRef = useRef<HTMLElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [mood, setMood] = useState<Mood>("idle");
   const moodTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -163,7 +163,10 @@ export default function Home() {
   }, [dark]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // Scroll ONLY the chat pane. scrollIntoView() also scrolls the page,
+    // which pushed the header/bot off-screen once chat started.
+    const el = chatRef.current;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   }, [messages, loading]);
 
   async function send(text: string) {
@@ -238,8 +241,8 @@ export default function Home() {
   }
 
   return (
-    <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px", height: "100dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 0 14px", borderBottom: "1px solid var(--border)" }}>
+    <main className="app-shell">
+      <header className="app-header">
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>CB</div>
           <div>
@@ -257,7 +260,7 @@ export default function Home() {
       </header>
 
       <div className="bot-sticky"><Robot mood={mood} compact={messages.length > 0} /></div>
-      <section className="chat-scroll" style={{ flex: 1, overflowY: "auto", padding: "12px 2px 24px", minHeight: 0 }}>
+      <section ref={chatRef} className="chat-scroll">
         {messages.length === 0 && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", padding: "6px 0 18px" }}>
             {SUGGESTIONS.slice(0, 3).map((s) => (
@@ -298,13 +301,9 @@ export default function Home() {
             </div>
           </div>
         ))}
-        <div ref={bottomRef} />
       </section>
 
-      <form
-        onSubmit={(e) => { e.preventDefault(); send(input); }}
-        style={{ position: "sticky", bottom: 0, background: "transparent", padding: "12px 0 20px" }}
-      >
+      <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input); }}>
         <div style={{ display: "flex", gap: 10, border: "1px solid var(--border)", borderRadius: 16, padding: 8, background: "var(--card)", boxShadow: "var(--shadow)" }}>
           <textarea
             value={input}
@@ -324,7 +323,7 @@ export default function Home() {
             {loading ? "■ Stop" : "Send ➤"}
           </button>
         </div>
-        <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 12, marginTop: 10 }}>
+        <p className="powered-note">
           Powered by Google Gemini · Answers can be wrong — verify before using in production.
         </p>
       </form>

@@ -1,9 +1,18 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CuteBot — developed and designed by Zaid",
   description: "An AI chat assistant for DevOps, AWS Cloud, Linux and CI/CD questions. Built by Zaid Javeed with Next.js and Google Gemini, deployed on Vercel.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  // Resize the layout when the mobile keyboard opens so 100dvh shrinks
+  // and the bot + input stay visible instead of being covered.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
