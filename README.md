@@ -25,23 +25,23 @@ Visitor ──▶ Next.js chat UI (app/page.tsx)
               │  • basic in-memory rate limit (20 req / IP / 10 min)
               │  • DevOps/Cloud system prompt
               ▼
-            Google Gemini API (free tier) ── streaming reply ──▶ UI renders word-by-word
+            AI API ── streaming reply ──▶ UI renders word-by-word
 ```
 
 - **Frontend:** Next.js App Router + TypeScript, premium white/black/orange design, suggested DevOps prompts, copy-answer button, dark/light toggle.
 - **Backend:** One API route, no database, no auth — deliberately simple showcase scope.
-- **AI:** Google Gemini (`gemini-3.5-flash-lite (fallback gemini-3.8-flash)` by default) via `@google/genai`, streamed with `generateContentStream`.
+- **AI:** Server-side AI API, streamed replies.
 - **Secrets:** API key only in environment variables (`.env.local` locally, Vercel env vars in production). `.env*` is gitignored except `.env.example`.
 
 ## Run locally
 
 ```bash
 npm install
-cp .env.example .env.local   # then paste your Gemini key into .env.local
+cp .env.example .env.local   # then paste your API key into .env.local
 npm run dev                  # http://localhost:3000
 ```
 
-Get a free Gemini key: https://aistudio.google.com/apikey (sign in with Google → Create API key).
+Get an API key from your AI provider and keep it server-side only.
 
 ## Deploy free on Vercel
 
@@ -57,11 +57,11 @@ Optional custom domain: Vercel → Project → Settings → Domains → add e.g.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `GEMINI_API_KEY` | Yes | Free key from Google AI Studio. Server-side only. |
+| `GEMINI_API_KEY` | Yes | AI API key. Server-side only. |
 | `GEMINI_MODEL` | No | Defaults to `gemini-3.5-flash-lite (fallback gemini-3.8-flash)`. |
 
 ## Notes / limits
 
 - Rate limit is in-memory per server instance — fine for a showcase; use Upstash Redis for production.
-- Gemini free tier has daily/request quotas; heavy traffic may hit them. The UI surfaces API errors instead of failing silently.
+- The AI provider may have daily/request quotas; heavy traffic may hit them. The UI surfaces API errors instead of failing silently.
 - No chat history is stored anywhere; history lives only in the browser tab.

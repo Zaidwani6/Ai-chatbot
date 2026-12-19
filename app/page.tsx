@@ -325,7 +325,7 @@ export default function Home() {
           </button>
         </div>
         <p className="powered-note">
-          Powered by Google Gemini · Answers can be wrong — verify before using in production.
+          CuteBot · Answers can be wrong — verify before using in production.
         </p>
       </form>
     </main>

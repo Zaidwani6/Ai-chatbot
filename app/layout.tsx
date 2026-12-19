@@ -3,7 +3,17 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CuteBot — developed and designed by Zaid",
-  description: "An AI chat assistant for DevOps, AWS Cloud, Linux and CI/CD questions. Built by Zaid Javeed with Next.js and Google Gemini, deployed on Vercel.",
+  description: "An AI chat assistant for DevOps, AWS Cloud, Linux and CI/CD questions. Developed and designed by Zaid.",
+  openGraph: {
+    title: "CuteBot — developed and designed by Zaid",
+    description: "An AI chat assistant for DevOps, AWS Cloud, Linux and CI/CD questions. Developed and designed by Zaid.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "CuteBot — developed and designed by Zaid",
+    description: "An AI chat assistant for DevOps, AWS Cloud, Linux and CI/CD questions. Developed and designed by Zaid.",
+  },
 };
 
 export const viewport: Viewport = {
