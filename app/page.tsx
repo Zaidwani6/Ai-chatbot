@@ -176,10 +176,11 @@ export default function Home() {
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
     const prevUser = [...messages].reverse().find((m) => m.role === "user");
     const isRepeat = !!prevUser && norm(prevUser.content) === norm(question);
-    const isRude = /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi/i.test(question);
+    const familyMode = [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim)\b/i.test(m.content));
+    const isRude = !familyMode && /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi/i.test(question);
     const isFunny = /haha|hehe|lol|😂|🤣|mazak|joke/i.test(question);
     const isSurprised = /wow|kya baat|really|sach me|\?!/i.test(question);
-    setMood(isRepeat || isRude ? "angry" : isFunny ? "laugh" : isSurprised ? "surprised" : "thinking");
+    setMood(!familyMode && (isRepeat || isRude) ? "angry" : isFunny ? "laugh" : isSurprised ? "surprised" : "thinking");
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setLoading(true);
@@ -211,14 +212,14 @@ export default function Home() {
         ]);
         if (chunk.done) break;
         answer += decoder.decode(chunk.value, { stream: true });
-        if (!isRepeat && !isRude) setMood("talking");
+        if (familyMode || (!isRepeat && !isRude)) setMood("talking");
         setMessages([...history, { role: "assistant", content: answer }]);
       }
       if (!answer.trim()) {
         setMoodFor("sad");
         setMessages([...history, { role: "assistant", content: "AI is busy, please try again in a moment." }]);
       } else {
-        setMoodFor(isRepeat || isRude ? "angry" : isFunny || /😂|😎|teri maa|khopchi/i.test(answer) ? "laugh" : isSurprised ? "surprised" : "happy", 6000);
+        setMoodFor(!familyMode && (isRepeat || isRude) ? "angry" : isFunny || /😂|😎|teri maa|khopchi/i.test(answer) ? "laugh" : isSurprised ? "surprised" : "happy", 6000);
       }
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";

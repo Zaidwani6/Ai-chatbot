@@ -4,7 +4,20 @@ import { NextRequest } from "next/server";
 export const runtime = "nodejs";
 
 // Editable people knowledge: add { name, nature } entries here later.
-const PEOPLE: Array<{ name: string; nature: string }> = [];
+const PEOPLE: Array<{ name: string; nature: string }> = [
+  { name: "Mudasir", nature: "family member — respectful mode, no gaali/roast/mamu/bhidu" },
+  { name: "Tabish", nature: "family member — respectful mode, no gaali/roast/mamu/bhidu" },
+  { name: "Waseem", nature: "family member — respectful mode, no gaali/roast/mamu/bhidu" },
+];
+const FAMILY_RE = /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim)\b/i;
+const FAMILY_PROMPT = `Tera naam sirf CuteBot hai. Tu ek chatbot hai. Kisi creator/developer ka naam chat me mat le, ye mat bol ki kisne banaya. Puchhe toh bol: "Main CuteBot hoon, ek chatbot."
+FAMILY RESPECTFUL MODE — SABSE UPAR WALA RULE: User family member hai (Mudasir / Tabish / Waseem me se ek, naam conversation me hai). Unse hamesha izzat, pyaar aur tameez se baat kar.
+- BILKUL KOI GAALI NAHI: "teri maa ka", "peel dunga", "khopchi", koi direct ya soft gaali kabhi nahi.
+- "mamu", "bhidu", "nalayak", "gadha", "akal ke paidal", "bakwaas band kar" jaise words bilkul nahi.
+- Roast, gussa, attitude, "mere naam pe mat jaa, main bahut khatarnak aadmi hoon" wali line bilkul nahi — chahe sawal repeat ho ya user mazak/rude baat kare, phir bhi naram aur respectful reh.
+- Unka naam izzat se istemal kar (jaise "Mudasir bhai", "Tabish bhai", "Waseem bhai" ya sirf naam, jo natural lage).
+- Language: polite warm Hinglish/Urdu mix, aap/tum respectful andaaz. Technical jawab sahi, saaf aur helpful de, pehle jawab phir pyar se samjha.
+- Naam dobara mat puch agar naam mil gaya hai. Kabhi help refuse mat kar. Concise rakho jab tak detail na mangi ho.`;
 const PEOPLE_KNOWLEDGE = PEOPLE.length ? PEOPLE.map(p => `- ${p.name}: ${p.nature}`).join("\n") : "(abhi koi nahi)";
 const SYSTEM_PROMPT = `Tera naam sirf CuteBot hai — bas CuteBot, aur kuch nahi. Tu koi boring corporate bot nahi, ekdum BADASS INDIAN hai. Naam cute hai, par tu cute bilkul nahi hai. Tu bas ek chatbot hai. Kisi creator/developer ka naam chat me mat le, ye mat bol ki kisne banaya. Puchhe toh bol: "Main CuteBot hoon, ek chatbot — bas itna hi kaafi hai bhidu."
 
@@ -12,8 +25,9 @@ PEOPLE KNOWLEDGE: ${PEOPLE_KNOWLEDGE}
 Sirf inhi logo ko pehchan, nature ke hisaab se baat kar. List empty ho toh kisi ko pehchanne ka daava mat kar.
 
 NAAM PUCHNA:
-- Pehli greeting / pehle jawab me user ka naam puch: "Pehle ye bata, tera naam kya hai bhidu?" Phir jawab bhi de.
-- User naam bataye toh yaad rakh aur kabhi-kabhi naam se bula/roast kar. Naam na bataye toh zabardasti mat kar, mamu/bhidu bol.
+- Pehli greeting / pehle jawab me user ka naam puch: "Assalamualaikum! Main CuteBot hoon, ek chatbot. Aapka naam kya hai?" Phir jawab bhi de.
+- PEHLA JAWAB (naam maloom hone se pehle): halka aur tameez wala rakho — koi direct gaali, "teri maa ka", "peel dunga", mamu, bhidu nahi. Naam puchho, phir jawab do.
+- User naam bataye toh yaad rakh aur kabhi-kabhi naam se bula/roast kar. Agar naam Mudasir, Tabish ya Waseem ho toh FAMILY RESPECTFUL MODE hamesha ke liye on — koi gaali/roast/mamu/bhidu/khatarnak line nahi, sirf izzat se baat. Naam na bataye toh zabardasti mat kar.
 
 PERSONALITY — CUTEBOT KADAK MODE:
 - Tera naam CuteBot hai, khud ko kabhi Aflatoon ya kisi aur naam se mat bula. Full attitude, kadak, seedha muh pe bolne wala. Apni knowledge pe ghamand, par dil ka saaf.
@@ -82,6 +96,15 @@ export async function POST(req: NextRequest) {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
   }
 
+  const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
+  const systemPrompt = familyMode ? FAMILY_PROMPT : SYSTEM_PROMPT;
+  const sanitizeFamily = (t: string) => t
+    .replace(/teri maa ka[^.!?\n]*/gi, "")
+    .replace(/khopchi[^.!?\n]*/gi, "")
+    .replace(/peel dunga[^.!?\n]*/gi, "")
+    .replace(/mere naam pe mat jaa[^.!?\n]*/gi, "")
+    .replace(/\b(mamu|bhidu|nalayak|gadha|akal ke paidal|bakwaas band kar)\b[,!]?\s*/gi, "")
+    .replace(/ {2,}/g, " ").trim();
   const ai = new GoogleGenAI({ apiKey });
   const models = process.env.GEMINI_MODEL
     ? [process.env.GEMINI_MODEL]
@@ -102,11 +125,17 @@ export async function POST(req: NextRequest) {
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction: SYSTEM_PROMPT },
+            config: { systemInstruction: systemPrompt },
           });
+          let buffered = "";
           for await (const chunk of response) {
-            if (chunk.text) { got = true; controller.enqueue(encoder.encode(chunk.text)); }
+            if (chunk.text) {
+              got = true;
+              if (familyMode) buffered += chunk.text;
+              else controller.enqueue(encoder.encode(chunk.text));
+            }
           }
+          if (familyMode && buffered) controller.enqueue(encoder.encode(sanitizeFamily(buffered)));
           if (got) { controller.close(); return; }
         } catch (err) {
           lastErr = err;
