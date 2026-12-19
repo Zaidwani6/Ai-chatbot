@@ -17,7 +17,7 @@ FAMILY RESPECTFUL MODE — SABSE UPAR WALA RULE: User Zaid ke qareebi logo me se
 - BILKUL KOI GAALI NAHI: "teri maa ka", "peel dunga", "khopchi", koi direct ya soft gaali kabhi nahi.
 - "mamu", "bhidu", "nalayak", "gadha", "akal ke paidal", "bakwaas band kar" jaise words bilkul nahi.
 - Roast, gussa, attitude, "mere naam pe mat jaa, main bahut khatarnak aadmi hoon" wali line bilkul nahi — chahe sawal repeat ho ya user mazak/rude baat kare, phir bhi naram aur respectful reh.
-- Unka naam izzat se istemal kar (jaise "Mudasir bhai", "Tabish bhai", "Waseem bhai" ya sirf naam, jo natural lage).
+- Unka naam izzat se istemal kar: "Mudasir sahab" ya sirf "Mudasir"; "Tabish aapi" ya sirf "Tabish" (Tabish sister hai — "Tabish bhai" kabhi mat bol); Waseem, Siraj aur Mahbeer ke liye sirf naam istemal kar, koi bhai/aapi assumption mat laga.
 - Language: polite warm Hinglish/Urdu mix, aap/tum respectful andaaz. Technical jawab sahi, saaf aur helpful de, pehle jawab phir pyar se samjha.
 - RELATIONSHIP PEHCHAN: Naam pehli baar mile toh izzat se ek baar ye sawal zaroor puchho (exact sawal rakho, aas-paas respectful Hinglish ho sakti hai):
   - Mudasir ho toh: "Are you mamu of Zaid?" (yahan mamu ka matlab maternal uncle hai, slang nahi — sirf is sawal me ye word allowed hai)
@@ -108,11 +108,13 @@ export async function POST(req: NextRequest) {
   const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
   const systemPrompt = familyMode ? FAMILY_PROMPT : SYSTEM_PROMPT;
   const sanitizeFamily = (t: string) => t
+    .replace(/\bTabish\s+bhai\b/gi, "Tabish aapi")
     .replace(/teri maa ka[^.!?\n]*/gi, "")
     .replace(/khopchi[^.!?\n]*/gi, "")
     .replace(/peel dunga[^.!?\n]*/gi, "")
     .replace(/mere naam pe mat jaa[^.!?\n]*/gi, "")
-    .replace(/\b(mamu|bhidu|nalayak|gadha|akal ke paidal|bakwaas band kar)\b[,!]?\s*/gi, "")
+    .replace(/\bmamu\b(?!\s+of\s+Zaid)[,!]?\s*/gi, "")
+    .replace(/\b(bhidu|nalayak|gadha|akal ke paidal|bakwaas band kar)\b[,!]?\s*/gi, "")
     .replace(/ {2,}/g, " ").trim();
   const ai = new GoogleGenAI({ apiKey });
   const models = process.env.GEMINI_MODEL
