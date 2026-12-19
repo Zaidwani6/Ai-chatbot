@@ -2,7 +2,17 @@
 
 A simple AI chat assistant showcase: ask questions about **DevOps, AWS Cloud, Linux and CI/CD** (or anything general) and get streaming answers. Built by **Zaid Javeed** as a portfolio project showing LLM API integration, streaming, secret management, rate limiting, and CI/CD deployment.
 
-**Live demo:** _add Vercel URL here after deploy_
+**Live demo:** https://ai-chatbot-haseeb-portfolio.vercel.app
+
+## Personality
+
+Not a boring corporate bot — a witty DevOps buddy with moods:
+
+- Cracks jokes/puns about cloud, Linux and CI/CD; matches your language (Hinglish if you use it).
+- Serious question? Correct answer first, joke second.
+- Ask the same question again and it teases you; ask a third time and it gets comically grumpy (but still answers).
+- Rude or spammy? It gets sassy — never abusive, never refuses help.
+- Apologise or change topic and it instantly forgives, like a DNS cache with a 5-second TTL.
 
 ## Architecture
 
