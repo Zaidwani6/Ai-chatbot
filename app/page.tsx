@@ -1,136 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Robot, { type Mood } from "./components/Robot";
 
 type Message = { role: "user" | "assistant"; content: string };
-type Mood = "idle" | "listening" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy" | "surprised";
-const MOOD_LABEL: Record<Mood, string> = {
-  idle: "CuteBot · ready", listening: "Sun raha hai…", thinking: "Soch raha hai…", talking: "Bol raha hai",
-  happy: "Khush hai", angry: "Kadak gussa!", laugh: "Has raha hai",
-  sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…", surprised: "Abe ye kya bol diya?!",
-};
-
-/* Original premium cute robot — glossy 3D-style SVG, white shell, black glass face.
-   Inspired by cute floating-robot references; drawn from scratch, no stock assets. */
-function Robot({ mood, compact }: { mood: Mood; compact?: boolean }) {
-  const angry = mood === "angry";
-  const happyEyes = mood === "happy" || mood === "laugh";
-  const sleepy = mood === "sleepy";
-  const wink = mood === "talking";
-  const mouth =
-    angry ? "M168 232 Q200 214 232 232" :
-    mood === "sad" ? "M172 238 Q200 218 228 238" :
-    mood === "thinking" ? "M182 230 Q200 224 218 230" :
-    mood === "listening" ? "M190 226 Q200 218 210 226 Q200 240 190 226 Z" :
-    mood === "laugh" ? "M164 220 Q200 262 236 220 Q200 238 164 220 Z" :
-    sleepy ? "M188 230 Q200 238 212 230" : mood === "surprised" ? "M188 222 Q200 212 212 222 Q200 244 188 222 Z" :
-    "M170 222 Q200 248 230 222";
-  const eye = (cx: number, closed: boolean, key: string) =>
-    closed ? (
-      <path key={key} d={`M${cx - 20} 196 Q${cx} 178 ${cx + 20} 196`} stroke="#fff" strokeWidth="10" fill="none" strokeLinecap="round" filter="url(#glow)" />
-    ) : (
-      <g key={key} className="eye" filter="url(#glow)">
-        <rect x={cx - 17} y={angry ? 182 : 172} width="34" height={angry ? 24 : 42} rx="11" fill="#ffffff" />
-        <rect x={cx - 17} y={angry ? 182 : 172} width="34" height={angry ? 10 : 16} rx="8" fill="#e8f4ff" opacity=".85" />
-      </g>
-    );
-  return (
-    <div className={`robot-wrap ${compact ? "compact" : ""}`} aria-label={`CuteBot mood: ${mood}`}>
-      <div className="robot-stage">
-        <svg className="robot" data-mood={mood} viewBox="0 0 400 360" role="img" aria-label="CuteBot robot">
-          <defs>
-            <radialGradient id="shell" cx="38%" cy="26%" r="85%">
-              <stop offset="0%" stopColor="#ffffff" /><stop offset="45%" stopColor="#f4f5f7" />
-              <stop offset="78%" stopColor="#d7d9de" /><stop offset="100%" stopColor="#aeb2ba" />
-            </radialGradient>
-            <radialGradient id="shellArm" cx="35%" cy="28%" r="85%">
-              <stop offset="0%" stopColor="#ffffff" /><stop offset="60%" stopColor="#eef0f2" />
-              <stop offset="100%" stopColor="#b4b8c0" />
-            </radialGradient>
-            <radialGradient id="face" cx="50%" cy="30%" r="80%">
-              <stop offset="0%" stopColor="#3a3f47" /><stop offset="45%" stopColor="#17191d" />
-              <stop offset="100%" stopColor="#030405" />
-            </radialGradient>
-            <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#ffffff" stopOpacity=".95" />
-              <stop offset="55%" stopColor="#ffffff" stopOpacity="0" />
-            </linearGradient>
-            <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#000" stopOpacity=".38" />
-              <stop offset="70%" stopColor="#000" stopOpacity=".16" />
-              <stop offset="100%" stopColor="#000" stopOpacity="0" />
-            </radialGradient>
-            <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
-              <feGaussianBlur stdDeviation="5" result="b" />
-              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
-            </filter>
-            <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="7" />
-            </filter>
-            <clipPath id="faceClip"><path d="M104 118 Q104 84 142 82 L258 82 Q296 84 296 118 L296 218 Q296 272 238 278 L162 278 Q104 272 104 218 Z" /></clipPath>
-          </defs>
-
-          <ellipse className="robot-shadow" cx="200" cy="330" rx="118" ry="18" fill="url(#floorShadow)" />
-
-          {/* detached oval arms */}
-          <g className="arm-l">
-            <ellipse cx="52" cy="206" rx="27" ry="46" transform="rotate(38 52 206)" fill="url(#shellArm)" />
-            <ellipse cx="42" cy="188" rx="10" ry="24" transform="rotate(38 42 188)" fill="#fff" opacity=".75" filter="url(#soft)" />
-          </g>
-          <g className="arm-r">
-            <ellipse cx="348" cy="206" rx="27" ry="46" transform="rotate(-38 348 206)" fill="url(#shellArm)" />
-            <ellipse cx="338" cy="188" rx="10" ry="24" transform="rotate(-38 338 188)" fill="#fff" opacity=".75" filter="url(#soft)" />
-          </g>
-
-          <g className="robot-body">
-            {/* oval head shell, no ears */}
-            <ellipse cx="200" cy="182" rx="126" ry="142" fill="url(#shell)" />
-            {/* bottom ambient occlusion + top rim light */}
-            <ellipse cx="200" cy="292" rx="92" ry="34" fill="#8f949e" opacity=".35" filter="url(#soft)" />
-            <ellipse cx="200" cy="66" rx="78" ry="20" fill="url(#rim)" opacity=".9" />
-            <ellipse cx="138" cy="92" rx="52" ry="18" transform="rotate(-14 138 92)" fill="#fff" opacity=".85" filter="url(#soft)" />
-
-            {/* glossy black face */}
-            <path d="M104 118 Q104 84 142 82 L258 82 Q296 84 296 118 L296 218 Q296 272 238 278 L162 278 Q104 272 104 218 Z" fill="url(#face)" />
-            <g clipPath="url(#faceClip)">
-              <ellipse cx="158" cy="104" rx="86" ry="30" transform="rotate(-16 158 104)" fill="#fff" opacity=".20" filter="url(#soft)" />
-              <ellipse cx="262" cy="258" rx="70" ry="24" transform="rotate(-18 262 258)" fill="#9db4cc" opacity=".14" filter="url(#soft)" />
-              <path d="M104 118 Q104 84 142 82 L258 82 Q296 84 296 118 L296 132 Q296 98 256 96 L144 96 Q104 98 104 132 Z" fill="#fff" opacity=".07" />
-            </g>
-
-            {/* cheeks */}
-            <ellipse cx="130" cy="228" rx="15" ry="8" fill="#fff" opacity={angry ? ".10" : ".20"} filter="url(#soft)" />
-            <ellipse cx="270" cy="228" rx="15" ry="8" fill="#fff" opacity={angry ? ".10" : ".20"} filter="url(#soft)" />
-
-            {/* eyes */}
-            {eye(158, happyEyes || sleepy, "l")}
-            {eye(242, happyEyes || sleepy || wink, "r")}
-            {angry && <>
-              <path d="M132 162 L184 180" stroke="#fff" strokeWidth="10" strokeLinecap="round" filter="url(#glow)" />
-              <path d="M268 162 L216 180" stroke="#fff" strokeWidth="10" strokeLinecap="round" filter="url(#glow)" />
-            </>}
-            {mood === "sad" && <>
-              <path d="M134 164 L182 152" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".9" />
-              <path d="M266 164 L218 152" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".9" />
-            </>}
-
-            {/* mouth */}
-            <path className="mouth" d={mouth} stroke="#fff" strokeWidth="9" fill={mood === "laugh" ? "#fff" : "none"} strokeLinecap="round" strokeLinejoin="round" filter="url(#glow)" />
-
-            {mood === "thinking" && <g fill="#111" fontFamily="inherit" fontWeight="900"><circle cx="322" cy="66" r="5" /><circle cx="340" cy="54" r="7" /><circle cx="362" cy="40" r="9" /></g>}
-            {sleepy && <text x="322" y="62" fontSize="30" fontWeight="900" fill="#6b7280">z z</text>}
-            {angry && <text x="330" y="66" fontSize="40" fontWeight="900" fill="#111">!</text>}
-            {mood === "laugh" && <text x="318" y="64" fontSize="26" fontWeight="900" fill="#6b7280">ha!</text>}
-            {mood === "surprised" && <text x="330" y="66" fontSize="40" fontWeight="900" fill="#111">?!</text>}
-          </g>
-        </svg>
-      </div>
-      <div className="mood-label">{MOOD_LABEL[mood]}</div>
-    </div>
-  );
-}
-
-
 /* ---------------- Voice mode (Web Speech API, free, on-device browser voices) ---------------- */
 type VoiceState = "idle" | "listening" | "thinking" | "speaking" | "error";
 function speechCtor(): any {
@@ -148,6 +21,25 @@ function pickVoice(): SpeechSynthesisVoice | null {
   const vs = window.speechSynthesis?.getVoices() ?? [];
   return vs.find(v => /^hi[-_]IN/i.test(v.lang)) || vs.find(v => /^en[-_]IN/i.test(v.lang))
     || vs.find(v => /^hi/i.test(v.lang)) || vs.find(v => /^en/i.test(v.lang)) || vs[0] || null;
+}
+
+
+const ALL_MOODS: Mood[] = ["idle","listening","thinking","talking","happy","angry","laugh","sad","sleepy","surprised","wink","love","confused","smirk","excited","proud","shy","dizzy"];
+function detectMood(text: string): Mood {
+  const t = text.toLowerCase();
+  if (/chakkar|dizzy|ghoom raha|ghum raha|overload|dimag ghoom/.test(t)) return "dizzy";
+  if (/sharma|blush|tareef|handsome|kitna cute|so cute|pyara bot/.test(t)) return "shy";
+  if (/love|pyaar|pyar|dil khush|❤|♥|adorable|best bot|shukriya|thank you|thanks/.test(t)) return "love";
+  if (/haha|hehe|lol|😂|🤣|mazak|joke|hasa diya|funny/.test(t)) return "laugh";
+  if (/zabardast|kamaal|amazing|awesome|let'?s go|full energy|wow+|!!/.test(t)) return "excited";
+  if (/kar liya|ho gaya|done|success|jeet|proud|deploy ho|kaam tamam|complete/.test(t)) return "proud";
+  if (/samajh nahi|confused|kya matlab|matlab kya|\?\?\?|scene kya/.test(t)) return "confused";
+  if (/neend|sleepy|tired|thak gaya|good night|so raha|sona hai/.test(t)) return "sleepy";
+  if (/sad|dukh|bura lag|fail|error|problem|pareshan|lafda|gadbad/.test(t)) return "sad";
+  if (/really|sach me|kya baat|arre wah|\?!|sach mein/.test(t)) return "surprised";
+  if (/😉|samajh gaya|secret|chupke|wink/.test(t)) return "wink";
+  if (/khush|happy|badhaai|mubarak|congratulations|great|badhiya/.test(t)) return "happy";
+  return "happy";
 }
 
 const SUGGESTIONS = [
@@ -168,6 +60,7 @@ export default function Home() {
   const chatRef = useRef<HTMLElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [mood, setMood] = useState<Mood>("idle");
+  const [sendPulse, setSendPulse] = useState(0);
   const moodTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
@@ -191,6 +84,20 @@ export default function Home() {
     const t = setTimeout(() => setMood((m) => (m === "idle" ? "sleepy" : m)), 90000);
     return () => clearTimeout(t);
   }, [messages]);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("mood") as Mood | null;
+    if (q && ALL_MOODS.includes(q)) setMood(q);
+  }, []);
+  useEffect(() => {
+    const iv = setInterval(() => {
+      setMood((m) => {
+        if (m !== "idle") return m;
+        setTimeout(() => setMood((x) => (x === "wink" ? "idle" : x)), 1100);
+        return "wink";
+      });
+    }, 14000);
+    return () => clearInterval(iv);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -211,10 +118,11 @@ export default function Home() {
     const prevUser = [...messages].reverse().find((m) => m.role === "user");
     const isRepeat = !!prevUser && norm(prevUser.content) === norm(question);
     const familyMode = [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj|mahbeer|mahbir)\b/i.test(m.content));
-    const isRude = !familyMode && /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi/i.test(question);
-    const isFunny = /haha|hehe|lol|😂|🤣|mazak|joke/i.test(question);
-    const isSurprised = /wow|kya baat|really|sach me|\?!/i.test(question);
-    setMood(!familyMode && (isRepeat || isRude) ? "angry" : isFunny ? "laugh" : isSurprised ? "surprised" : "thinking");
+    const roastMode = [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(ahsan|aman|jassim|jasim|tawkeer|tawqir|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|yawer|yawar|muneeb|munib|faiq|faik|irtiza|irteza)\b/i.test(m.content));
+    const isRude = !familyMode && /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi|bhosd|bosd|gaali de|dum nahi/i.test(question);
+    const userMood = detectMood(question);
+    setSendPulse((n) => n + 1);
+    setMood(familyMode ? "listening" : isRude || isRepeat ? (roastMode ? "smirk" : "angry") : userMood !== "happy" ? userMood : "thinking");
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setLoading(true);
@@ -253,7 +161,11 @@ export default function Home() {
         setMoodFor("sad");
         setMessages([...history, { role: "assistant", content: "AI is busy, please try again in a moment." }]);
       } else {
-        setMoodFor(!familyMode && (isRepeat || isRude) ? "angry" : isFunny || /😂|😎|teri maa|khopchi/i.test(answer) ? "laugh" : isSurprised ? "surprised" : "happy", 6000);
+        const answerMood = detectMood(answer);
+        setMoodFor(familyMode ? (answerMood === "angry" || answerMood === "smirk" ? "happy" : answerMood)
+          : isRude || isRepeat ? (roastMode ? "smirk" : "angry")
+          : /teri maa|khopchi|bhosd|nalayak|akal ke paidal/i.test(answer) ? "smirk"
+          : answerMood, 6500);
       }
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
@@ -319,7 +231,7 @@ export default function Home() {
       setVoiceState("speaking"); setMood("talking");
       audio.onended = audio.onerror = () => {
         URL.revokeObjectURL(url); audioRef.current = null; speakQueueRef.current = 0;
-        setMood("idle"); maybeListenAgain();
+        setMoodFor(detectMood(text), 3500); maybeListenAgain();
       };
       await audio.play();
     } catch {
@@ -394,7 +306,7 @@ export default function Home() {
   }
 
   function openVoice() {
-    setVoiceOpen(true); setVoiceText(""); setVoiceReply("");
+    setVoiceOpen(true); setVoiceText(""); setVoiceReply(""); setMood("idle");
     if (!speechCtor() || !("speechSynthesis" in window)) { setVoiceState("error"); return; }
     setVoiceState("idle");
     // Prime voices list (loads async in Chrome).
@@ -434,7 +346,7 @@ export default function Home() {
         </button>
       </header>
 
-      <div className="bot-sticky"><Robot mood={mood} compact={messages.length > 0} /></div>
+      <div className="bot-sticky"><Robot mood={mood} compact={messages.length > 0} pulse={sendPulse} /></div>
       <section ref={chatRef} className="chat-scroll">
         {messages.length === 0 && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", padding: "6px 0 18px" }}>
@@ -486,7 +398,7 @@ export default function Home() {
           </button>
           <textarea
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => { setInput(e.target.value); if (e.target.value.trim() && !loading) setMood("listening"); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
             placeholder="Ask about AWS, Linux, CI/CD…"
             rows={1}
