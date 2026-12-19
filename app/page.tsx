@@ -10,61 +10,125 @@ const MOOD_LABEL: Record<Mood, string> = {
   sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…",
 };
 
-/* Original cute robot, drawn in SVG — white body, black face screen. */
+/* Original premium cute robot — glossy 3D-style SVG, white shell, black glass face.
+   Inspired by cute floating-robot references; drawn from scratch, no stock assets. */
 function Robot({ mood }: { mood: Mood }) {
   const angry = mood === "angry";
-  const closed = mood === "laugh" || mood === "sleepy" || mood === "happy";
+  const happyEyes = mood === "happy" || mood === "laugh";
+  const sleepy = mood === "sleepy";
+  const wink = mood === "talking";
   const mouth =
-    mood === "angry" ? "M82 108 Q100 98 118 108" :
-    mood === "sad" ? "M84 112 Q100 100 116 112" :
-    mood === "thinking" ? "M88 108 L112 108" :
-    mood === "laugh" ? "M80 102 Q100 124 120 102 Q100 112 80 102" :
-    "M82 104 Q100 118 118 104";
+    angry ? "M168 232 Q200 214 232 232" :
+    mood === "sad" ? "M172 238 Q200 218 228 238" :
+    mood === "thinking" ? "M182 230 Q200 224 218 230" :
+    mood === "laugh" ? "M164 220 Q200 262 236 220 Q200 238 164 220 Z" :
+    sleepy ? "M188 230 Q200 238 212 230" :
+    "M170 222 Q200 248 230 222";
+  const eye = (cx: number, closed: boolean, key: string) =>
+    closed ? (
+      <path key={key} d={`M${cx - 20} 196 Q${cx} 178 ${cx + 20} 196`} stroke="#fff" strokeWidth="10" fill="none" strokeLinecap="round" filter="url(#glow)" />
+    ) : (
+      <g key={key} className="eye" filter="url(#glow)">
+        <rect x={cx - 17} y={angry ? 182 : 172} width="34" height={angry ? 24 : 42} rx="11" fill="#ffffff" />
+        <rect x={cx - 17} y={angry ? 182 : 172} width="34" height={angry ? 10 : 16} rx="8" fill="#e8f4ff" opacity=".85" />
+      </g>
+    );
   return (
-    <div className="robot-wrap" aria-label={`Robot mood: ${mood}`}>
-      <svg className="robot" data-mood={mood} viewBox="0 0 200 185" role="img">
-        <defs>
-          <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#ffffff" /><stop offset="100%" stopColor="#cfd1d4" />
-          </linearGradient>
-          <radialGradient id="face" cx="50%" cy="38%" r="75%">
-            <stop offset="0%" stopColor="#2b2d30" /><stop offset="100%" stopColor="#050607" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="100" cy="172" rx="52" ry="8" fill="rgba(0,0,0,.22)" />
-        <circle cx="34" cy="82" r="17" fill="url(#body)" stroke="#a9abad" />
-        <circle cx="166" cy="82" r="17" fill="url(#body)" stroke="#a9abad" />
-        <circle cx="34" cy="82" r="7" fill="#111" /><circle cx="166" cy="82" r="7" fill="#111" />
-        <path d="M42 128 Q18 142 26 158 Q34 168 50 150" fill="url(#body)" stroke="#a9abad" strokeWidth="2" />
-        <g className="arm-r"><path d="M158 122 Q186 104 180 84 Q172 74 158 96" fill="url(#body)" stroke="#a9abad" strokeWidth="2" /></g>
-        <rect x="42" y="24" width="116" height="118" rx="52" fill="url(#body)" stroke="#a9abad" strokeWidth="2" />
-        <line x1="100" y1="24" x2="100" y2="10" stroke="#888" strokeWidth="4" strokeLinecap="round" />
-        <circle cx="100" cy="8" r="6" fill="#111" />
-        <rect x="56" y="42" width="88" height="82" rx="38" fill="url(#face)" />
-        {closed ? (
-          <>
-            <path d="M68 84 Q78 74 88 84" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" />
-            <path d="M112 84 Q122 74 132 84" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" />
-          </>
-        ) : (
-          <>
-            <ellipse className="eye" cx="78" cy="80" rx="7" ry={angry ? 5 : 10} fill="#fff" />
-            <ellipse className="eye" cx="122" cy="80" rx="7" ry={angry ? 5 : 10} fill="#fff" />
-          </>
-        )}
-        {angry && <>
-          <path d="M66 64 L90 74" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
-          <path d="M134 64 L110 74" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
-        </>}
-        <path className="mouth" d={mouth} stroke="#fff" strokeWidth="5" fill={mood === "laugh" ? "#fff" : "none"} strokeLinecap="round" />
-        <ellipse cx="66" cy="98" rx="7" ry="4" fill="rgba(255,255,255,.35)" />
-        <ellipse cx="134" cy="98" rx="7" ry="4" fill="rgba(255,255,255,.35)" />
-        <rect x="72" y="142" width="56" height="24" rx="12" fill="url(#body)" stroke="#a9abad" />
-        <circle cx="100" cy="154" r="6" fill="#111" />
-        {mood === "thinking" && <text x="152" y="36" fontSize="22" fontWeight="800" fill="#111">…</text>}
-        {mood === "sleepy" && <text x="150" y="34" fontSize="18" fontWeight="800" fill="#555">z z</text>}
-        {angry && <text x="146" y="34" fontSize="20" fontWeight="900" fill="#111">!</text>}
-      </svg>
+    <div className="robot-wrap" aria-label={`CuteBot mood: ${mood}`}>
+      <div className="robot-stage">
+        <svg className="robot" data-mood={mood} viewBox="0 0 400 360" role="img" aria-label="CuteBot robot">
+          <defs>
+            <radialGradient id="shell" cx="38%" cy="26%" r="85%">
+              <stop offset="0%" stopColor="#ffffff" /><stop offset="45%" stopColor="#f4f5f7" />
+              <stop offset="78%" stopColor="#d7d9de" /><stop offset="100%" stopColor="#aeb2ba" />
+            </radialGradient>
+            <radialGradient id="shellArm" cx="35%" cy="28%" r="85%">
+              <stop offset="0%" stopColor="#ffffff" /><stop offset="60%" stopColor="#eef0f2" />
+              <stop offset="100%" stopColor="#b4b8c0" />
+            </radialGradient>
+            <radialGradient id="face" cx="50%" cy="30%" r="80%">
+              <stop offset="0%" stopColor="#3a3f47" /><stop offset="45%" stopColor="#17191d" />
+              <stop offset="100%" stopColor="#030405" />
+            </radialGradient>
+            <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#ffffff" stopOpacity=".95" />
+              <stop offset="55%" stopColor="#ffffff" stopOpacity="0" />
+            </linearGradient>
+            <radialGradient id="floorShadow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#000" stopOpacity=".38" />
+              <stop offset="70%" stopColor="#000" stopOpacity=".16" />
+              <stop offset="100%" stopColor="#000" stopOpacity="0" />
+            </radialGradient>
+            <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+              <feGaussianBlur stdDeviation="5" result="b" />
+              <feMerge><feMergeNode in="b" /><feMergeNode in="SourceGraphic" /></feMerge>
+            </filter>
+            <filter id="soft" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="7" />
+            </filter>
+            <clipPath id="faceClip"><path d="M104 118 Q104 84 142 82 L258 82 Q296 84 296 118 L296 218 Q296 272 238 278 L162 278 Q104 272 104 218 Z" /></clipPath>
+          </defs>
+
+          <ellipse className="robot-shadow" cx="200" cy="330" rx="118" ry="18" fill="url(#floorShadow)" />
+
+          {/* detached oval arms */}
+          <g className="arm-l">
+            <ellipse cx="52" cy="206" rx="27" ry="46" transform="rotate(38 52 206)" fill="url(#shellArm)" />
+            <ellipse cx="42" cy="188" rx="10" ry="24" transform="rotate(38 42 188)" fill="#fff" opacity=".75" filter="url(#soft)" />
+          </g>
+          <g className="arm-r">
+            <ellipse cx="348" cy="206" rx="27" ry="46" transform="rotate(-38 348 206)" fill="url(#shellArm)" />
+            <ellipse cx="338" cy="188" rx="10" ry="24" transform="rotate(-38 338 188)" fill="#fff" opacity=".75" filter="url(#soft)" />
+          </g>
+
+          <g className="robot-body">
+            {/* cat ears */}
+            <path d="M100 104 Q96 30 126 18 Q166 26 176 80 Q136 62 100 104 Z" fill="url(#shell)" />
+            <path d="M300 104 Q304 30 274 18 Q234 26 224 80 Q264 62 300 104 Z" fill="url(#shell)" />
+            <path d="M114 88 Q114 44 130 36 Q152 44 158 74 Q134 62 114 88 Z" fill="#c9ccd2" opacity=".8" />
+            <path d="M286 88 Q286 44 270 36 Q248 44 242 74 Q266 62 286 88 Z" fill="#c9ccd2" opacity=".8" />
+
+            {/* head shell */}
+            <path d="M78 158 Q78 62 168 52 L232 52 Q322 62 322 158 L322 214 Q322 302 232 310 L168 310 Q78 302 78 214 Z" fill="url(#shell)" />
+            {/* bottom ambient occlusion + top rim light */}
+            <path d="M78 214 Q78 302 168 310 L232 310 Q322 302 322 214 L322 238 Q322 302 232 310 L168 310 Q78 302 78 238 Z" fill="#8f949e" opacity=".35" filter="url(#soft)" />
+            <path d="M92 140 Q96 74 172 62 L228 62 Q304 74 308 140 Q300 84 228 74 L172 74 Q100 84 92 140 Z" fill="url(#rim)" opacity=".9" />
+            <ellipse cx="138" cy="92" rx="52" ry="18" transform="rotate(-14 138 92)" fill="#fff" opacity=".85" filter="url(#soft)" />
+
+            {/* glossy black face */}
+            <path d="M104 118 Q104 84 142 82 L258 82 Q296 84 296 118 L296 218 Q296 272 238 278 L162 278 Q104 272 104 218 Z" fill="url(#face)" />
+            <g clipPath="url(#faceClip)">
+              <ellipse cx="158" cy="104" rx="86" ry="30" transform="rotate(-16 158 104)" fill="#fff" opacity=".20" filter="url(#soft)" />
+              <ellipse cx="262" cy="258" rx="70" ry="24" transform="rotate(-18 262 258)" fill="#9db4cc" opacity=".14" filter="url(#soft)" />
+              <path d="M104 118 Q104 84 142 82 L258 82 Q296 84 296 118 L296 132 Q296 98 256 96 L144 96 Q104 98 104 132 Z" fill="#fff" opacity=".07" />
+            </g>
+
+            {/* cheeks */}
+            <ellipse cx="130" cy="228" rx="15" ry="8" fill="#fff" opacity={angry ? ".10" : ".20"} filter="url(#soft)" />
+            <ellipse cx="270" cy="228" rx="15" ry="8" fill="#fff" opacity={angry ? ".10" : ".20"} filter="url(#soft)" />
+
+            {/* eyes */}
+            {eye(158, happyEyes || sleepy, "l")}
+            {eye(242, happyEyes || sleepy || wink, "r")}
+            {angry && <>
+              <path d="M132 162 L184 180" stroke="#fff" strokeWidth="10" strokeLinecap="round" filter="url(#glow)" />
+              <path d="M268 162 L216 180" stroke="#fff" strokeWidth="10" strokeLinecap="round" filter="url(#glow)" />
+            </>}
+            {mood === "sad" && <>
+              <path d="M134 164 L182 152" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".9" />
+              <path d="M266 164 L218 152" stroke="#fff" strokeWidth="8" strokeLinecap="round" opacity=".9" />
+            </>}
+
+            {/* mouth */}
+            <path className="mouth" d={mouth} stroke="#fff" strokeWidth="9" fill={mood === "laugh" ? "#fff" : "none"} strokeLinecap="round" strokeLinejoin="round" filter="url(#glow)" />
+
+            {mood === "thinking" && <g fill="#111" fontFamily="inherit" fontWeight="900"><circle cx="322" cy="66" r="5" /><circle cx="340" cy="54" r="7" /><circle cx="362" cy="40" r="9" /></g>}
+            {sleepy && <text x="322" y="62" fontSize="30" fontWeight="900" fill="#6b7280">z z</text>}
+            {angry && <text x="330" y="66" fontSize="40" fontWeight="900" fill="#111">!</text>}
+            {mood === "laugh" && <text x="318" y="64" fontSize="26" fontWeight="900" fill="#6b7280">ha!</text>}
+          </g>
+        </svg>
+      </div>
       <div className="mood-label">{MOOD_LABEL[mood]}</div>
     </div>
   );
@@ -179,7 +243,7 @@ export default function Home() {
     <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px", minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 0 14px", borderBottom: "1px solid var(--border)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 20 }}>🤖</div>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>CB</div>
           <div>
             <div style={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.3 }}>CuteBot</div>
             <div style={{ color: "var(--muted)", fontSize: 13 }}>developed and designed by Zaid</div>
