@@ -20,7 +20,7 @@ Visitor ──▶ Next.js chat UI (app/page.tsx)
 
 - **Frontend:** Next.js App Router + TypeScript, premium white/black/orange design, suggested DevOps prompts, copy-answer button, dark/light toggle.
 - **Backend:** One API route, no database, no auth — deliberately simple showcase scope.
-- **AI:** Google Gemini (`gemini-2.5-flash-lite (fallback gemini-3.8-flash)` by default) via `@google/genai`, streamed with `generateContentStream`.
+- **AI:** Google Gemini (`gemini-3.5-flash-lite (fallback gemini-3.8-flash)` by default) via `@google/genai`, streamed with `generateContentStream`.
 - **Secrets:** API key only in environment variables (`.env.local` locally, Vercel env vars in production). `.env*` is gitignored except `.env.example`.
 
 ## Run locally
@@ -48,7 +48,7 @@ Optional custom domain: Vercel → Project → Settings → Domains → add e.g.
 | Variable | Required | Notes |
 |---|---|---|
 | `GEMINI_API_KEY` | Yes | Free key from Google AI Studio. Server-side only. |
-| `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash-lite (fallback gemini-3.8-flash)`. |
+| `GEMINI_MODEL` | No | Defaults to `gemini-3.5-flash-lite (fallback gemini-3.8-flash)`. |
 
 ## Notes / limits
 

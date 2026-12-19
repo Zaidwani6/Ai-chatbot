@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return Response.json(
-      { error: "GEMINI_API_KEY is not set. Add it to .env.local (local) or Vercel env vars (production)." },
+      { error: "AI is not configured yet. Please try again later." },
       { status: 500 }
     );
   }
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
   const ai = new GoogleGenAI({ apiKey });
   const models = process.env.GEMINI_MODEL
     ? [process.env.GEMINI_MODEL]
-    : ["gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
+    : ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 
   const contents = messages.map((m) => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -79,8 +79,8 @@ export async function POST(req: NextRequest) {
           if (got) { controller.close(); return; }
         } catch (err) { lastErr = err; }
       }
-      const msg = lastErr instanceof Error ? lastErr.message : "AI request failed";
-      controller.enqueue(encoder.encode(`\n\n[Error: ${msg}]`));
+      console.error("Gemini request failed", lastErr);
+      controller.enqueue(encoder.encode("AI is busy, please try again in a moment."));
       controller.close();
     },
   });
