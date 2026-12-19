@@ -3,6 +3,72 @@
 import { useEffect, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
+type Mood = "idle" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy";
+const MOOD_LABEL: Record<Mood, string> = {
+  idle: "Aflatoon · ready", thinking: "Soch raha hai…", talking: "Bol raha hai",
+  happy: "Khush hai", angry: "Kadak gussa!", laugh: "Has raha hai",
+  sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…",
+};
+
+/* Original cute robot, drawn in SVG — white body, black face screen. */
+function Robot({ mood }: { mood: Mood }) {
+  const angry = mood === "angry";
+  const closed = mood === "laugh" || mood === "sleepy" || mood === "happy";
+  const mouth =
+    mood === "angry" ? "M82 108 Q100 98 118 108" :
+    mood === "sad" ? "M84 112 Q100 100 116 112" :
+    mood === "thinking" ? "M88 108 L112 108" :
+    mood === "laugh" ? "M80 102 Q100 124 120 102 Q100 112 80 102" :
+    "M82 104 Q100 118 118 104";
+  return (
+    <div className="robot-wrap" aria-label={`Robot mood: ${mood}`}>
+      <svg className="robot" data-mood={mood} viewBox="0 0 200 185" role="img">
+        <defs>
+          <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#ffffff" /><stop offset="100%" stopColor="#cfd1d4" />
+          </linearGradient>
+          <radialGradient id="face" cx="50%" cy="38%" r="75%">
+            <stop offset="0%" stopColor="#2b2d30" /><stop offset="100%" stopColor="#050607" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="100" cy="172" rx="52" ry="8" fill="rgba(0,0,0,.22)" />
+        <circle cx="34" cy="82" r="17" fill="url(#body)" stroke="#a9abad" />
+        <circle cx="166" cy="82" r="17" fill="url(#body)" stroke="#a9abad" />
+        <circle cx="34" cy="82" r="7" fill="#111" /><circle cx="166" cy="82" r="7" fill="#111" />
+        <path d="M42 128 Q18 142 26 158 Q34 168 50 150" fill="url(#body)" stroke="#a9abad" strokeWidth="2" />
+        <g className="arm-r"><path d="M158 122 Q186 104 180 84 Q172 74 158 96" fill="url(#body)" stroke="#a9abad" strokeWidth="2" /></g>
+        <rect x="42" y="24" width="116" height="118" rx="52" fill="url(#body)" stroke="#a9abad" strokeWidth="2" />
+        <line x1="100" y1="24" x2="100" y2="10" stroke="#888" strokeWidth="4" strokeLinecap="round" />
+        <circle cx="100" cy="8" r="6" fill="#111" />
+        <rect x="56" y="42" width="88" height="82" rx="38" fill="url(#face)" />
+        {closed ? (
+          <>
+            <path d="M68 84 Q78 74 88 84" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" />
+            <path d="M112 84 Q122 74 132 84" stroke="#fff" strokeWidth="5" fill="none" strokeLinecap="round" />
+          </>
+        ) : (
+          <>
+            <ellipse className="eye" cx="78" cy="80" rx="7" ry={angry ? 5 : 10} fill="#fff" />
+            <ellipse className="eye" cx="122" cy="80" rx="7" ry={angry ? 5 : 10} fill="#fff" />
+          </>
+        )}
+        {angry && <>
+          <path d="M66 64 L90 74" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+          <path d="M134 64 L110 74" stroke="#fff" strokeWidth="5" strokeLinecap="round" />
+        </>}
+        <path className="mouth" d={mouth} stroke="#fff" strokeWidth="5" fill={mood === "laugh" ? "#fff" : "none"} strokeLinecap="round" />
+        <ellipse cx="66" cy="98" rx="7" ry="4" fill="rgba(255,255,255,.35)" />
+        <ellipse cx="134" cy="98" rx="7" ry="4" fill="rgba(255,255,255,.35)" />
+        <rect x="72" y="142" width="56" height="24" rx="12" fill="url(#body)" stroke="#a9abad" />
+        <circle cx="100" cy="154" r="6" fill="#111" />
+        {mood === "thinking" && <text x="152" y="36" fontSize="22" fontWeight="800" fill="#111">…</text>}
+        {mood === "sleepy" && <text x="150" y="34" fontSize="18" fontWeight="800" fill="#555">z z</text>}
+        {angry && <text x="146" y="34" fontSize="20" fontWeight="900" fill="#111">!</text>}
+      </svg>
+      <div className="mood-label">{MOOD_LABEL[mood]}</div>
+    </div>
+  );
+}
 
 const SUGGESTIONS = [
   "Explain EC2 vs Lambda — which should I pick?",
@@ -21,6 +87,17 @@ export default function Home() {
   const [copied, setCopied] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const [mood, setMood] = useState<Mood>("idle");
+  const moodTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function setMoodFor(m: Mood, ms = 4500) {
+    setMood(m);
+    if (moodTimer.current) clearTimeout(moodTimer.current);
+    moodTimer.current = setTimeout(() => setMood("idle"), ms);
+  }
+  useEffect(() => {
+    const t = setTimeout(() => setMood((m) => (m === "idle" ? "sleepy" : m)), 90000);
+    return () => clearTimeout(t);
+  }, [messages]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -34,6 +111,10 @@ export default function Home() {
     const question = text.trim();
     if (!question || loading) return;
     const history: Message[] = [...messages, { role: "user", content: question }];
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const prevUser = [...messages].reverse().find((m) => m.role === "user");
+    const isRepeat = !!prevUser && norm(prevUser.content) === norm(question);
+    setMood(isRepeat ? "angry" : "thinking");
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setLoading(true);
@@ -65,16 +146,21 @@ export default function Home() {
         ]);
         if (chunk.done) break;
         answer += decoder.decode(chunk.value, { stream: true });
+        if (!isRepeat) setMood("talking");
         setMessages([...history, { role: "assistant", content: answer }]);
       }
       if (!answer.trim()) {
+        setMoodFor("sad");
         setMessages([...history, { role: "assistant", content: "AI is busy, please try again in a moment." }]);
+      } else {
+        setMoodFor(isRepeat ? "angry" : /😂|😎|teri maa|khopchi/i.test(answer) ? "laugh" : "happy");
       }
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
       const msg = aborted
         ? "Request timed out / stopped. Tap Send to try again."
         : err instanceof Error ? err.message : "Something went wrong";
+      setMoodFor("sad");
       setMessages([...history, { role: "assistant", content: answer ? `${answer}\n\n[${msg}]` : `Sorry — ${msg}` }]);
     } finally {
       clearTimeout(timeout);
@@ -93,7 +179,7 @@ export default function Home() {
     <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px", minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 0 14px", borderBottom: "1px solid var(--border)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--accent)", color: "#fff", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 20 }}>Z</div>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 20 }}>Z</div>
           <div>
             <div style={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.3 }}>Zaid AI Assistant</div>
             <div style={{ color: "var(--muted)", fontSize: 13 }}>DevOps · AWS Cloud · Linux · CI/CD</div>
@@ -108,7 +194,8 @@ export default function Home() {
         </button>
       </header>
 
-      <section style={{ flex: 1, padding: "24px 0" }}>
+      <Robot mood={mood} />
+      <section style={{ flex: 1, padding: "12px 0 24px" }}>
         {messages.length === 0 && (
           <div>
             <h1 style={{ fontSize: 34, letterSpacing: -0.8, lineHeight: 1.15 }}>
@@ -166,7 +253,7 @@ export default function Home() {
 
       <form
         onSubmit={(e) => { e.preventDefault(); send(input); }}
-        style={{ position: "sticky", bottom: 0, background: "var(--bg)", padding: "12px 0 20px" }}
+        style={{ position: "sticky", bottom: 0, background: "transparent", padding: "12px 0 20px" }}
       >
         <div style={{ display: "flex", gap: 10, border: "1px solid var(--border)", borderRadius: 16, padding: 8, background: "var(--card)", boxShadow: "var(--shadow)" }}>
           <textarea
@@ -182,7 +269,7 @@ export default function Home() {
             onClick={loading ? () => abortRef.current?.abort() : undefined}
             disabled={!loading && !input.trim()}
             aria-label={loading ? "Stop generating" : "Send message"}
-            style={{ border: "none", borderRadius: 12, padding: "0 20px", minWidth: 96, minHeight: 44, background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, opacity: 1, visibility: "visible", flexShrink: 0, cursor: "pointer" }}
+            style={{ border: "none", borderRadius: 12, padding: "0 20px", minWidth: 96, minHeight: 44, background: "var(--text)", color: "var(--card)", fontWeight: 800, fontSize: 15, opacity: 1, visibility: "visible", flexShrink: 0, cursor: "pointer" }}
           >
             {loading ? "■ Stop" : "Send ➤"}
           </button>
