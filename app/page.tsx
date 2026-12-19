@@ -20,6 +20,7 @@ export default function Home() {
   const [dark, setDark] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
@@ -36,11 +37,17 @@ export default function Home() {
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setLoading(true);
+    const controller = new AbortController();
+    abortRef.current = controller;
+    // Hard timeout: a stuck stream must never leave the button loading forever.
+    const timeout = setTimeout(() => controller.abort(), 45000);
+    let answer = "";
     try {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history }),
+        signal: controller.signal,
       });
       if (!res.ok || !res.body) {
         const data = await res.json().catch(() => ({}));
@@ -48,17 +55,30 @@ export default function Home() {
       }
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let answer = "";
       for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        answer += decoder.decode(value, { stream: true });
+        // Per-chunk timeout: if no data for 20s, cancel and recover.
+        const chunk = await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) =>
+            setTimeout(() => reject(new Error("Stream timed out")), 20000)
+          ),
+        ]);
+        if (chunk.done) break;
+        answer += decoder.decode(chunk.value, { stream: true });
         setMessages([...history, { role: "assistant", content: answer }]);
       }
+      if (!answer.trim()) {
+        setMessages([...history, { role: "assistant", content: "AI is busy, please try again in a moment." }]);
+      }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Something went wrong";
-      setMessages([...history, { role: "assistant", content: `Sorry — ${msg}` }]);
+      const aborted = err instanceof Error && err.name === "AbortError";
+      const msg = aborted
+        ? "Request timed out / stopped. Tap Send to try again."
+        : err instanceof Error ? err.message : "Something went wrong";
+      setMessages([...history, { role: "assistant", content: answer ? `${answer}\n\n[${msg}]` : `Sorry — ${msg}` }]);
     } finally {
+      clearTimeout(timeout);
+      abortRef.current = null;
       setLoading(false);
     }
   }
@@ -158,11 +178,13 @@ export default function Home() {
             style={{ flex: 1, border: "none", outline: "none", resize: "none", background: "transparent", color: "var(--text)", fontSize: 15, padding: "10px 8px" }}
           />
           <button
-            type="submit"
-            disabled={loading || !input.trim()}
-            style={{ border: "none", borderRadius: 12, padding: "0 20px", background: "var(--accent)", color: "#fff", fontWeight: 700, fontSize: 15, opacity: loading || !input.trim() ? 0.5 : 1 }}
+            type={loading ? "button" : "submit"}
+            onClick={loading ? () => abortRef.current?.abort() : undefined}
+            disabled={!loading && !input.trim()}
+            aria-label={loading ? "Stop generating" : "Send message"}
+            style={{ border: "none", borderRadius: 12, padding: "0 20px", minWidth: 96, minHeight: 44, background: "var(--accent)", color: "#fff", fontWeight: 800, fontSize: 15, opacity: 1, visibility: "visible", flexShrink: 0, cursor: "pointer" }}
           >
-            {loading ? "…" : "Send"}
+            {loading ? "■ Stop" : "Send ➤"}
           </button>
         </div>
         <p style={{ textAlign: "center", color: "var(--muted)", fontSize: 12, marginTop: 10 }}>
