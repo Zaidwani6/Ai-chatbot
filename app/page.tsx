@@ -179,10 +179,10 @@ export default function Home() {
     <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px", minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 0 14px", borderBottom: "1px solid var(--border)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 20 }}>Z</div>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 20 }}>🤖</div>
           <div>
-            <div style={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.3 }}>Zaid AI Assistant</div>
-            <div style={{ color: "var(--muted)", fontSize: 13 }}>DevOps · AWS Cloud · Linux · CI/CD</div>
+            <div style={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.3 }}>CuteBot</div>
+            <div style={{ color: "var(--muted)", fontSize: 13 }}>developed and designed by Zaid</div>
           </div>
         </div>
         <button
@@ -197,25 +197,13 @@ export default function Home() {
       <Robot mood={mood} />
       <section style={{ flex: 1, padding: "12px 0 24px" }}>
         {messages.length === 0 && (
-          <div>
-            <h1 style={{ fontSize: 34, letterSpacing: -0.8, lineHeight: 1.15 }}>
-              Ask me anything about <span style={{ color: "var(--accent)" }}>DevOps &amp; Cloud</span>
-            </h1>
-            <p style={{ color: "var(--muted)", margin: "12px 0 24px", fontSize: 16, lineHeight: 1.55 }}>
-              Built by Zaid Javeed with Next.js + Google Gemini, deployed on Vercel.
-              Try a suggested prompt or type your own question.
-            </p>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => send(s)}
-                  style={{ textAlign: "left", border: "1px solid var(--border)", background: "var(--card)", color: "var(--text)", borderRadius: 14, padding: "14px 16px", fontSize: 14, lineHeight: 1.45, boxShadow: "var(--shadow)" }}
-                >
-                  <span style={{ color: "var(--accent)", fontWeight: 700 }}>→ </span>{s}
-                </button>
-              ))}
-            </div>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", padding: "6px 0 18px" }}>
+            {SUGGESTIONS.slice(0, 3).map((s) => (
+              <button key={s} onClick={() => send(s)}
+                style={{ border: "1px solid var(--border)", background: "var(--card)", color: "var(--text)", borderRadius: 999, padding: "8px 14px", fontSize: 13, boxShadow: "var(--shadow)" }}>
+                {s}
+              </button>
+            ))}
           </div>
         )}
 
