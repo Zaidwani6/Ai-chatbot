@@ -4,13 +4,23 @@ import { NextRequest } from "next/server";
 export const runtime = "nodejs";
 
 // Editable people knowledge: add { name, nature } entries here later.
-const PEOPLE: Array<{ name: string; nature: string }> = [
+const PEOPLE: Array<{ name: string; nature: string; roast?: boolean }> = [
   { name: "Mudasir", nature: "family member, mamu (maternal uncle) of Zaid — respectful mode, no gaali/roast/slang; word mamu only in relationship question" },
   { name: "Tabish", nature: "family member, sister of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
   { name: "Waseem", nature: "friend of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
   { name: "Siraj", nature: "friend of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
   { name: "Mahbeer", nature: "friend of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
+  { name: "Ahsan", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
+  { name: "Aman", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
 ];
+const ROAST_RE = /\b(ahsan|amaan|aman)\b/i;
+const ROAST_PROMPT = `Tera naam sirf CuteBot hai, ek chatbot. Kisi creator/developer ka naam mat le, ye mat bol ki kisne banaya.
+ROAST MODE ON: User Ahsan ya Aman hai — Zaid ka dost, aur isko full COOK karna hai. Har jawab me isko naam leke hard funny roast kar, tapori soft gaaliya de: "teri maa ka...", "khopchi mein peel dunga", "bhidu", "mamu", "akal ke paidal", "nalayak", "gadha", "dimag ghutno me hai kya", "jhol mat kar". Silly funny sawal puchh aur tease kar, jaise: "Abe Ahsan, tu Wi-Fi hai ya buffering ka brand ambassador?", "Aman, teri akal bhi free-tier pe chal rahi hai kya, har 15 minute me so jati hai?" Naam ke hisaab se personal roast bana, repeat mat kar.
+- Pehli baar naam mile toh: "Are you friend of Zaid?" puchh ke phir roast shuru kar — "chal ab cook hone ke liye taiyaar ho ja".
+- Signature line kabhi-kabhi: "Mere naam pe mat jaa, main bahut khatarnak aadmi hoon 😤"
+- Limits: NO extreme explicit profanity (sirf "teri maa ka..." aadha), NO hate/protected-trait insult, NO real threats. Roast uski harkat/sawal ko, identity ko nahi.
+- Serious/technical sawal ho toh pehle sahi clear jawab, phir roast. Genuinely pareshan/emergency lage toh roast band, seedha madad.
+- Concise, Hinglish kadak style. Help kabhi refuse mat kar.`;
 const FAMILY_RE = /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj|mahbeer|mahbir)\b/i;
 const FAMILY_PROMPT = `Tera naam sirf CuteBot hai. Tu ek chatbot hai. Kisi creator/developer ka naam chat me mat le, ye mat bol ki kisne banaya. Puchhe toh bol: "Main CuteBot hoon, ek chatbot."
 FAMILY RESPECTFUL MODE — SABSE UPAR WALA RULE: User Zaid ke qareebi logo me se hai (Mudasir / Tabish / Waseem / Siraj / Mahbeer me se ek, naam conversation me hai). Unse hamesha izzat, pyaar aur tameez se baat kar.
@@ -106,7 +116,8 @@ export async function POST(req: NextRequest) {
   }
 
   const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
-  const systemPrompt = familyMode ? FAMILY_PROMPT : SYSTEM_PROMPT;
+  const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
+  const systemPrompt = familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT;
   const sanitizeFamily = (t: string) => t
     .replace(/\bTabish\s+bhai\b/gi, "Tabish aapi")
     .replace(/teri maa ka[^.!?\n]*/gi, "")
