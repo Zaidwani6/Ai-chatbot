@@ -69,3 +69,10 @@ textarea{font-family:inherit}
 @keyframes talk{from{transform:scaleY(.5)}to{transform:scaleY(1.3)}}
 @keyframes shadowPulse{0%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.88);opacity:.72}}
 @media (prefers-reduced-motion:reduce){.robot,.robot .arm-l,.robot .arm-r,.robot .eye{animation:none}}
+
+.bot-sticky{position:sticky;top:0;z-index:20;flex-shrink:0}
+.robot-wrap.compact{padding:2px 0 0}
+.robot-wrap.compact .robot-stage{width:min(168px,44vw)}
+.robot-wrap.compact .mood-label{font-size:10px;margin-top:-8px}
+.robot[data-mood="surprised"]{animation:robotBounce .38s cubic-bezier(.45,0,.55,1) infinite}
+.chat-scroll{scrollbar-width:thin}

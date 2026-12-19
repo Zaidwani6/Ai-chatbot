@@ -3,16 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 
 type Message = { role: "user" | "assistant"; content: string };
-type Mood = "idle" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy";
+type Mood = "idle" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy" | "surprised";
 const MOOD_LABEL: Record<Mood, string> = {
   idle: "CuteBot · ready", thinking: "Soch raha hai…", talking: "Bol raha hai",
   happy: "Khush hai", angry: "Kadak gussa!", laugh: "Has raha hai",
-  sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…",
+  sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…", surprised: "Abe ye kya bol diya?!",
 };
 
 /* Original premium cute robot — glossy 3D-style SVG, white shell, black glass face.
    Inspired by cute floating-robot references; drawn from scratch, no stock assets. */
-function Robot({ mood }: { mood: Mood }) {
+function Robot({ mood, compact }: { mood: Mood; compact?: boolean }) {
   const angry = mood === "angry";
   const happyEyes = mood === "happy" || mood === "laugh";
   const sleepy = mood === "sleepy";
@@ -22,7 +22,7 @@ function Robot({ mood }: { mood: Mood }) {
     mood === "sad" ? "M172 238 Q200 218 228 238" :
     mood === "thinking" ? "M182 230 Q200 224 218 230" :
     mood === "laugh" ? "M164 220 Q200 262 236 220 Q200 238 164 220 Z" :
-    sleepy ? "M188 230 Q200 238 212 230" :
+    sleepy ? "M188 230 Q200 238 212 230" : mood === "surprised" ? "M188 222 Q200 212 212 222 Q200 244 188 222 Z" :
     "M170 222 Q200 248 230 222";
   const eye = (cx: number, closed: boolean, key: string) =>
     closed ? (
@@ -34,7 +34,7 @@ function Robot({ mood }: { mood: Mood }) {
       </g>
     );
   return (
-    <div className="robot-wrap" aria-label={`CuteBot mood: ${mood}`}>
+    <div className={`robot-wrap ${compact ? "compact" : ""}`} aria-label={`CuteBot mood: ${mood}`}>
       <div className="robot-stage">
         <svg className="robot" data-mood={mood} viewBox="0 0 400 360" role="img" aria-label="CuteBot robot">
           <defs>
@@ -82,17 +82,11 @@ function Robot({ mood }: { mood: Mood }) {
           </g>
 
           <g className="robot-body">
-            {/* cat ears */}
-            <path d="M100 104 Q96 30 126 18 Q166 26 176 80 Q136 62 100 104 Z" fill="url(#shell)" />
-            <path d="M300 104 Q304 30 274 18 Q234 26 224 80 Q264 62 300 104 Z" fill="url(#shell)" />
-            <path d="M114 88 Q114 44 130 36 Q152 44 158 74 Q134 62 114 88 Z" fill="#c9ccd2" opacity=".8" />
-            <path d="M286 88 Q286 44 270 36 Q248 44 242 74 Q266 62 286 88 Z" fill="#c9ccd2" opacity=".8" />
-
-            {/* head shell */}
-            <path d="M78 158 Q78 62 168 52 L232 52 Q322 62 322 158 L322 214 Q322 302 232 310 L168 310 Q78 302 78 214 Z" fill="url(#shell)" />
+            {/* oval head shell, no ears */}
+            <ellipse cx="200" cy="182" rx="126" ry="142" fill="url(#shell)" />
             {/* bottom ambient occlusion + top rim light */}
-            <path d="M78 214 Q78 302 168 310 L232 310 Q322 302 322 214 L322 238 Q322 302 232 310 L168 310 Q78 302 78 238 Z" fill="#8f949e" opacity=".35" filter="url(#soft)" />
-            <path d="M92 140 Q96 74 172 62 L228 62 Q304 74 308 140 Q300 84 228 74 L172 74 Q100 84 92 140 Z" fill="url(#rim)" opacity=".9" />
+            <ellipse cx="200" cy="292" rx="92" ry="34" fill="#8f949e" opacity=".35" filter="url(#soft)" />
+            <ellipse cx="200" cy="66" rx="78" ry="20" fill="url(#rim)" opacity=".9" />
             <ellipse cx="138" cy="92" rx="52" ry="18" transform="rotate(-14 138 92)" fill="#fff" opacity=".85" filter="url(#soft)" />
 
             {/* glossy black face */}
@@ -126,6 +120,7 @@ function Robot({ mood }: { mood: Mood }) {
             {sleepy && <text x="322" y="62" fontSize="30" fontWeight="900" fill="#6b7280">z z</text>}
             {angry && <text x="330" y="66" fontSize="40" fontWeight="900" fill="#111">!</text>}
             {mood === "laugh" && <text x="318" y="64" fontSize="26" fontWeight="900" fill="#6b7280">ha!</text>}
+            {mood === "surprised" && <text x="330" y="66" fontSize="40" fontWeight="900" fill="#111">?!</text>}
           </g>
         </svg>
       </div>
@@ -168,7 +163,7 @@ export default function Home() {
   }, [dark]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, loading]);
 
   async function send(text: string) {
@@ -178,7 +173,10 @@ export default function Home() {
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
     const prevUser = [...messages].reverse().find((m) => m.role === "user");
     const isRepeat = !!prevUser && norm(prevUser.content) === norm(question);
-    setMood(isRepeat ? "angry" : "thinking");
+    const isRude = /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi/i.test(question);
+    const isFunny = /haha|hehe|lol|😂|🤣|mazak|joke/i.test(question);
+    const isSurprised = /wow|kya baat|really|sach me|\?!/i.test(question);
+    setMood(isRepeat || isRude ? "angry" : isFunny ? "laugh" : isSurprised ? "surprised" : "thinking");
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setLoading(true);
@@ -210,14 +208,14 @@ export default function Home() {
         ]);
         if (chunk.done) break;
         answer += decoder.decode(chunk.value, { stream: true });
-        if (!isRepeat) setMood("talking");
+        if (!isRepeat && !isRude) setMood("talking");
         setMessages([...history, { role: "assistant", content: answer }]);
       }
       if (!answer.trim()) {
         setMoodFor("sad");
         setMessages([...history, { role: "assistant", content: "AI is busy, please try again in a moment." }]);
       } else {
-        setMoodFor(isRepeat ? "angry" : /😂|😎|teri maa|khopchi/i.test(answer) ? "laugh" : "happy");
+        setMoodFor(isRepeat || isRude ? "angry" : isFunny || /😂|😎|teri maa|khopchi/i.test(answer) ? "laugh" : isSurprised ? "surprised" : "happy", 6000);
       }
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
@@ -240,7 +238,7 @@ export default function Home() {
   }
 
   return (
-    <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px", minHeight: "100dvh", display: "flex", flexDirection: "column" }}>
+    <main style={{ maxWidth: 860, margin: "0 auto", padding: "0 20px", height: "100dvh", display: "flex", flexDirection: "column", overflow: "hidden" }}>
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "22px 0 14px", borderBottom: "1px solid var(--border)" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
           <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>CB</div>
@@ -258,8 +256,8 @@ export default function Home() {
         </button>
       </header>
 
-      <Robot mood={mood} />
-      <section style={{ flex: 1, padding: "12px 0 24px" }}>
+      <div className="bot-sticky"><Robot mood={mood} compact={messages.length > 0} /></div>
+      <section className="chat-scroll" style={{ flex: 1, overflowY: "auto", padding: "12px 2px 24px", minHeight: 0 }}>
         {messages.length === 0 && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", padding: "6px 0 18px" }}>
             {SUGGESTIONS.slice(0, 3).map((s) => (
