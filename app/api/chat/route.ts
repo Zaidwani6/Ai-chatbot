@@ -52,7 +52,9 @@ export async function POST(req: NextRequest) {
   }
 
   const ai = new GoogleGenAI({ apiKey });
-  const model = process.env.GEMINI_MODEL ?? "gemini-2.0-flash";
+  const models = process.env.GEMINI_MODEL
+    ? [process.env.GEMINI_MODEL]
+    : ["gemini-2.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"];
 
   const contents = messages.map((m) => ({
     role: m.role === "assistant" ? "model" : "user",
@@ -62,21 +64,24 @@ export async function POST(req: NextRequest) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      try {
-        const response = await ai.models.generateContentStream({
-          model,
-          contents,
-          config: { systemInstruction: SYSTEM_PROMPT },
-        });
-        for await (const chunk of response) {
-          if (chunk.text) controller.enqueue(encoder.encode(chunk.text));
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : "AI request failed";
-        controller.enqueue(encoder.encode(`\n\n[Error: ${msg}]`));
-      } finally {
-        controller.close();
+      let lastErr: unknown;
+      for (const model of models) {
+        try {
+          const response = await ai.models.generateContentStream({
+            model,
+            contents,
+            config: { systemInstruction: SYSTEM_PROMPT },
+          });
+          let got = false;
+          for await (const chunk of response) {
+            if (chunk.text) { got = true; controller.enqueue(encoder.encode(chunk.text)); }
+          }
+          if (got) { controller.close(); return; }
+        } catch (err) { lastErr = err; }
       }
+      const msg = lastErr instanceof Error ? lastErr.message : "AI request failed";
+      controller.enqueue(encoder.encode(`\n\n[Error: ${msg}]`));
+      controller.close();
     },
   });
 
