@@ -1,4 +1,4 @@
-# Zaid AI Assistant — DevOps & Cloud Chat
+# CuteBot — developed and designed by Zaid
 
 A simple AI chat assistant showcase: ask questions about **DevOps, AWS Cloud, Linux and CI/CD** (or anything general) and get streaming answers. Built by **Zaid Javeed** as a portfolio project showing LLM API integration, streaming, secret management, rate limiting, and CI/CD deployment.
 

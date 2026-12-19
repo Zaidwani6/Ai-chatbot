@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 type Message = { role: "user" | "assistant"; content: string };
 type Mood = "idle" | "thinking" | "talking" | "happy" | "angry" | "laugh" | "sad" | "sleepy";
 const MOOD_LABEL: Record<Mood, string> = {
-  idle: "Aflatoon · ready", thinking: "Soch raha hai…", talking: "Bol raha hai",
+  idle: "CuteBot · ready", thinking: "Soch raha hai…", talking: "Bol raha hai",
   happy: "Khush hai", angry: "Kadak gussa!", laugh: "Has raha hai",
   sad: "Arre, lafda ho gaya", sleepy: "Neend aa rahi hai…",
 };
