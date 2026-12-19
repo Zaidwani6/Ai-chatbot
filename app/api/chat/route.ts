@@ -86,18 +86,23 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       let lastErr: unknown;
       for (const model of models) {
+        let got = false;
         try {
           const response = await ai.models.generateContentStream({
             model,
             contents,
             config: { systemInstruction: SYSTEM_PROMPT },
           });
-          let got = false;
           for await (const chunk of response) {
             if (chunk.text) { got = true; controller.enqueue(encoder.encode(chunk.text)); }
           }
           if (got) { controller.close(); return; }
-        } catch (err) { lastErr = err; }
+        } catch (err) {
+          lastErr = err;
+          // Partial answer already streamed: do not retry another model,
+          // that would append a duplicate answer.
+          if (got) { controller.close(); return; }
+        }
       }
       console.error("Gemini request failed", lastErr);
       controller.enqueue(encoder.encode("AI is busy, please try again in a moment."));
