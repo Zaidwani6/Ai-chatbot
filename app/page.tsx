@@ -176,7 +176,7 @@ export default function Home() {
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
     const prevUser = [...messages].reverse().find((m) => m.role === "user");
     const isRepeat = !!prevUser && norm(prevUser.content) === norm(question);
-    const familyMode = [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim)\b/i.test(m.content));
+    const familyMode = [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj|mahbeer|mahbir)\b/i.test(m.content));
     const isRude = !familyMode && /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi/i.test(question);
     const isFunny = /haha|hehe|lol|😂|🤣|mazak|joke/i.test(question);
     const isSurprised = /wow|kya baat|really|sach me|\?!/i.test(question);
