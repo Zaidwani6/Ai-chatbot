@@ -157,7 +157,7 @@ export async function POST(req: NextRequest) {
 
   const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
   const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
-  const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA: Sirf max 2 chhote sentences, total max ~35 words. Plain spoken Hinglish, jaise phone pe baat ho rahi ho. Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi. Technical sawal ho toh bhi 2 sentences me core jawab, detail text chat ke liye chhod do. Ek chhota sawal puchh sakte ho taaki baat aage badhe." : "";
+  const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA, YE RULE SABSE UPAR HAI:\n- PEHLA sentence hi seedha jawab/roast ho. Koi preamble, intro, filler bilkul nahi: \"Sure\", \"Of course\", \"Let me think\", \"Here's\", \"Great question\", \"Samajh gaya\", \"Dekho\", \"Toh baat ye hai\" type ki shuruaat kabhi nahi.\n- User ka sawal repeat/paraphrase mat karo, apne baare me meta baat mat karo.\n- Language user jaisi rakho: user Hinglish/Hindi bole toh jawab Hinglish me, English bole toh English me. Hinglish sawal ka jawab English lines se shuru bilkul nahi.\n- Max 2 chhote sentences, total max ~25 words. Plain spoken language, jaise phone pe baat ho rahi ho.\n- Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi.\n- Technical sawal ho toh bhi 2 sentences me core jawab. Dusra sentence chaaho toh ek chhota sawal ho sakta hai." : "";
   const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + VOICE_RULE;
   const sanitizeRoast = (t: string) => t
     .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
@@ -172,6 +172,16 @@ export async function POST(req: NextRequest) {
     .replace(/\bmamu\b(?!\s+of\s+Zaid)[,!]?\s*/gi, "")
     .replace(/\b(bhosdike|bhosdika|bosdke|bhidu|nalayak|gadha|akal ke paidal|bakwaas band kar)\b[,!]?\s*/gi, "")
     .replace(/ {2,}/g, " ").trim();
+  // Voice replies are spoken aloud: strip any preamble sentence and hard-cap
+  // length so speech starts with the answer and TTS stays fast.
+  const sanitizeVoice = (t: string) => {
+    let s = t.replace(/[*_`#>\[\]]/g, "").replace(/\s+/g, " ").trim();
+    s = s.replace(/^(sure|of course|certainly|great question|let me think|here'?s( the thing)?|so,|well,|okay so|samajh gaya|bilkul|dekho|toh baat ye hai)[^.!?]*[.!?]\s*/i, "");
+    const sentences = s.match(/[^.!?]+[.!?]+/g) ?? [s];
+    s = sentences.slice(0, 2).join(" ").trim();
+    if (s.length > 280) s = s.slice(0, 280).replace(/\s+\S*$/, "") + ".";
+    return s;
+  };
   const ai = new GoogleGenAI({ apiKey });
   const models = process.env.GEMINI_MODEL
     ? [process.env.GEMINI_MODEL]
@@ -192,17 +202,21 @@ export async function POST(req: NextRequest) {
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction: systemPrompt, ...(voiceMode ? { maxOutputTokens: 180 } : {}) },
+            config: { systemInstruction: systemPrompt, ...(voiceMode ? { maxOutputTokens: 120 } : {}) },
           });
           let buffered = "";
           for await (const chunk of response) {
             if (chunk.text) {
               got = true;
-              if (familyMode || roastMode) buffered += chunk.text;
+              if (familyMode || roastMode || voiceMode) buffered += chunk.text;
               else controller.enqueue(encoder.encode(chunk.text));
             }
           }
-          if ((familyMode || roastMode) && buffered) controller.enqueue(encoder.encode(familyMode ? sanitizeFamily(buffered) : sanitizeRoast(buffered)));
+          if ((familyMode || roastMode || voiceMode) && buffered) {
+            let out = familyMode ? sanitizeFamily(buffered) : roastMode ? sanitizeRoast(buffered) : buffered;
+            if (voiceMode) out = sanitizeVoice(out);
+            controller.enqueue(encoder.encode(out));
+          }
           if (got) { controller.close(); return; }
         } catch (err) {
           lastErr = err;
