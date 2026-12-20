@@ -351,8 +351,8 @@ export async function POST(req: NextRequest) {
     }
   }
   const maxTokens = voiceMode ? 90 : U.intent.startsWith("greeting") ? 160 : U.complex ? 950 : U.intent.includes("technical") ? 600 : 420;
-  // Minimal/no thinking for fast first token; only complex technical thinks a little.
-  const thinkingConfig = U.complex && !voiceMode ? { thinkingBudget: 512 } : { thinkingBudget: 0 };
+  // NOTE: thinkingBudget:0 is rejected by the 3.x models (verified live —
+  // every chat returned "AI is busy"), so no thinkingConfig is sent.
   const temperature = U.intent.includes("technical") ? 0.35 : 0.85;
 
   const contents = compressContext(messages).map((m) => ({
@@ -376,7 +376,7 @@ export async function POST(req: NextRequest) {
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction: systemPrompt, maxOutputTokens: maxTokens, temperature, thinkingConfig, abortSignal: ac.signal },
+            config: { systemInstruction: systemPrompt, maxOutputTokens: maxTokens, temperature, abortSignal: ac.signal },
           });
           const flush = (final: boolean) => {
             // Hold the first sentence back for the roast-lecture guard, then

@@ -38,7 +38,7 @@ async function transcribe(apiKey: string, model: string, base64: string, mime: s
             { text: "Transcribe this voice message exactly as spoken. The speaker uses Roman Hinglish/Urdu, Hindi, Urdu or English. Output ONLY the transcript in ROMAN (Latin/English letters) script — never Devanagari or Arabic script. No quotes, no explanation, no timestamps. If there is no clear speech, output exactly: [no speech]" },
           ],
         }],
-        generationConfig: { maxOutputTokens: 300, temperature: 0, thinkingConfig: { thinkingBudget: 0 } },
+        generationConfig: { maxOutputTokens: 300, temperature: 0 },
       }),
     }
   );
