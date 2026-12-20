@@ -23,7 +23,12 @@ const PEOPLE: Array<{ name: string; nature: string; roast?: boolean }> = [
   { name: "Faiq", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
   { name: "Irtiza", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
 ];
-const ROAST_RE = /\b(ahsan|amaan|aman|jassim|jasim|tawkeer|tawqir|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|yawer|yawar|muneeb|munib|faiq|faik|irtiza|irteza)\b/i;
+const ROAST_RE = /\b(ahsan|ahsaan|amaan|aman|jassim|jasim|jaseem|tawkeer|tawqir|tauqeer|taukeer|haseeb|hasib|haseb|zuhaib|zohaib|zuheb|shariq|sharik|shareeq|yawer|yawar|yaawar|yaver|yawir|muneeb|munib|faiq|faik|faique|irtiza|irteza|irtaza)\b/i;
+const ROAST_CANON: Record<string,string> = { ahsaan:"Ahsan", amaan:"Aman", jasim:"Jassim", jaseem:"Jassim", tawqir:"Tawkeer", tauqeer:"Tawkeer", taukeer:"Tawkeer", hasib:"Haseeb", haseb:"Haseeb", zohaib:"Zuhaib", zuheb:"Zuhaib", sharik:"Shariq", shareeq:"Shariq", yawar:"Yawer", yaawar:"Yawer", yaver:"Yawer", yawir:"Yawer", munib:"Muneeb", faik:"Faiq", faique:"Faiq", irteza:"Irtiza", irtaza:"Irtiza" };
+function canonRoast(raw: string): string {
+  const k = raw.toLowerCase();
+  return ROAST_CANON[k] ?? (k[0].toUpperCase() + k.slice(1));
+}
 const ROAST_PROMPT = `
 NATURAL CHAT STYLE — SABSE IMPORTANT:
 - Scripted/monologue bilkul nahi. Real dost ki tarah baat kar, ek saans me sab mat bol.
@@ -42,6 +47,48 @@ ROAST MODE ON: User Ahsan, Aman, Jassim, Tawkeer, Haseeb, Zuhaib, Shariq, Yawer,
 - Serious/technical sawal ho toh pehle sahi clear jawab, phir roast. Genuinely pareshan/emergency lage toh roast band, seedha madad.
 - Max 60 words banter me. Hinglish kadak style. Help kabhi refuse mat kar.`;
 const FAMILY_RE = /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj|mahbeer|mahbir)\b/i;
+/* Identity resolution — who is actually chatting?
+   Bug fixed: Yawer was greeted by name from the stored profile / assistant
+   greeting, never typed his name in a user message, so user-only detection
+   missed him and he got the respectful/general tameez lecture.
+   Now: name anywhere counts — user self-id, bare name reply, assistant
+   greeting/address, old stored profile sent by a cached client, any mention
+   in history. Latest explicit self-identification wins; otherwise a roast
+   name anywhere overrides respectful/general. */
+function resolveIdentity(messages: ChatMessage[], profileName: string): { mode: "roast" | "family" | "general"; name: string } {
+  type Ev = { idx: number; mode: "roast" | "family"; name: string; strong: boolean };
+  const events: Ev[] = [];
+  const push = (idx: number, text: string, strong: boolean) => {
+    const r = text.match(ROAST_RE);
+    if (r) events.push({ idx, mode: "roast", name: canonRoast(r[0]), strong });
+    const f = text.match(FAMILY_RE);
+    if (f) events.push({ idx, mode: "family", name: f[0][0].toUpperCase() + f[0].slice(1).toLowerCase(), strong });
+  };
+  if (profileName) push(-1, profileName, true); // stored profile identity (older cached clients)
+  messages.forEach((m, idx) => {
+    const text = String(m.content ?? "");
+    if (m.role === "user") {
+      const selfId = /(mera naam|my name is|main|i am|i'm|mein)\b[^.!?\n]{0,30}/i.test(text)
+        || /^\s*(hi|hello|hey|salam|assalamualaikum|assalam-o-alaikum|oye)?[\s,!.]*[A-Za-z]{3,16}[\s!.]*$/i.test(text.trim());
+      push(idx, text, selfId);
+    } else {
+      // Assistant greeting/address naming the person = identity evidence.
+      const greeted = /(welcome back|assalam|hello|hi|oye|abe|arre)[^.!?\n]{0,40}/i.test(text);
+      push(idx, text, greeted);
+    }
+  });
+  if (!events.length) return { mode: "general", name: "" };
+  const strong = events.filter(e => e.strong);
+  if (strong.length) {
+    const last = strong[strong.length - 1];
+    // A roast identity is never downgraded by a later weak family mention;
+    // only a later explicit family self-id (strong, after it) changes mode.
+    return { mode: last.mode, name: last.name };
+  }
+  const roast = events.find(e => e.mode === "roast");
+  if (roast) return { mode: "roast", name: roast.name }; // roast mention overrides respectful/general
+  return { mode: "family", name: events[0].name };
+}
 const FAMILY_PROMPT = `
 NATURAL CHAT STYLE — SABSE IMPORTANT:
 - Scripted/monologue bilkul nahi. Real dost ki tarah baat kar, ek saans me sab mat bol.
@@ -168,7 +215,7 @@ function compressContext(messages: ChatMessage[]): ChatMessage[] {
   const recent = messages.slice(-8);
   const userTexts = older.filter(m => m.role === "user").map(m => String(m.content));
   const topics = [...new Set(userTexts.join(" ").toLowerCase().match(/\b(ec2|s3|iam|lambda|vpc|aws|linux|docker|kubernetes|ci\/cd|jenkins|github|nginx|deploy|database|career|job|resume|linkedin)\b/g) ?? [])];
-  const nameHit = userTexts.join(" ").match(/\b(mudasir|tabish|waseem|siraj|mahbeer|ahsan|aman|jassim|tawkeer|haseeb|zuhaib|shariq|yawer|muneeb|faiq|irtiza)\b/i);
+  const nameHit = userTexts.join(" ").match(/\b(mudasir|mudassir|tabish|waseem|wasim|siraj|mahbeer|ahsan|aman|amaan|jassim|jasim|tawkeer|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|sharik|yawer|yawar|yaawar|muneeb|munib|faiq|faik|irtiza|irteza)\b/i);
   const lastQuestions = userTexts.slice(-3).map(q => q.slice(0, 90)).join(" | ");
   const summary = `[Purani baat-cheet ka compressed summary — isse context samjho, quote mat karo] Naam/mode: ${nameHit ? nameHit[0] : "unknown"}. Topics: ${topics.join(", ") || "general"}. Pichhle sawal: ${lastQuestions}. User ke follow-up (ye/wo/iska) isi context se resolve karo.`;
   return [{ role: "user", content: summary }, ...recent];
@@ -204,26 +251,50 @@ export async function POST(req: NextRequest) {
 
   let messages: ChatMessage[];
   let voiceMode = false;
+  let profileName = "";
   try {
     const body = await req.json();
     voiceMode = body.voice === true;
+    // Older cached clients may still send a stored profile: use its name ONLY
+    // to pick the right mode (e.g. Yawer = roast). No greeting/memory use.
+    profileName = typeof body.profile?.name === "string" ? body.profile.name.slice(0, 30) : "";
     messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
     if (messages.length === 0) throw new Error("empty");
   } catch {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
   }
 
-  const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
-  const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
+  const identity = resolveIdentity(messages, profileName);
+  const roastMode = identity.mode === "roast";
+  const familyMode = identity.mode === "family";
   const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA, YE RULE SABSE UPAR HAI:\n- PEHLA sentence hi seedha jawab/roast ho. Koi preamble, intro, filler bilkul nahi: \"Sure\", \"Of course\", \"Let me think\", \"Here's\", \"Great question\", \"Samajh gaya\", \"Dekho\", \"Toh baat ye hai\" type ki shuruaat kabhi nahi.\n- User ka sawal repeat/paraphrase mat karo, apne baare me meta baat mat karo.\n- SCRIPT RULE: Jawab hamesha ROMAN (Latin/English letters) me likho — Devanagari Hindi script ya Arabic/Urdu script kabhi nahi, chahe user Hindi/Urdu bole. User Hinglish/Hindi/Urdu bole toh jawab Roman Hinglish me, English bole ya English mange toh proper English me.\n- Max 2 chhote sentences, total max ~25 words. Plain spoken language, jaise phone pe baat ho rahi ho.\n- Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi.\n- Technical sawal ho toh bhi 2 sentences me core jawab. Dusra sentence chaaho toh ek chhota sawal ho sakta hai." : "";
   const U = understand(messages);
   const understandBlock = `\n\nUNDERSTANDING (server ne detect kiya, user ko mat batao): Intent=${U.intent}. Emotion=${U.emotion}. Language=${U.language}. Follow-up=${U.followUp ? "haan — pichle context se ye/wo/iska resolve karo, dobara mat puchho" : "nahi"}.\nANSWER QUALITY SELF-CHECK (jawab bhejne se pehle mann me check karo): 1) Pehla sentence hi asal jawab ho. 2) Technical ho toh steps/commands sahi aur practical hon, invented facts/flags/prices bilkul nahi, unsure ho toh saaf bolo. 3) Complex technical me structure: short jawab, phir steps/bullets, aakhir me ek common galti ya tip. 4) User ke level ke hisaab se simple rakho, example do jahan madad mile. 5) Emotion ka khayal rakho — sad ho toh pehle empathy.`;
   const SCRIPT_RULE = "\n\nSCRIPT RULE — SABSE UPAR, KABHI MAT TODO: Har jawab sirf ROMAN script (Latin/English letters) me likho. Default Roman Hinglish/Urdu. User proper English mange ya English technical sawal puche toh proper English. Devanagari (Hindi) script aur Arabic/Urdu script me ek bhi akshar kabhi mat likho — user chahe Hindi/Urdu script me likhe ya bole, jawab Roman me hi hoga. Sirf tab woh script use karo jab user saaf bole ki usi script me likho.";
-  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + SCRIPT_RULE + understandBlock + VOICE_RULE;
-  const sanitizeRoast = (t: string) => t
-    .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
-    .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
-    .replace(/ {2,}/g, " ").trim();
+  const roastNameBlock = roastMode ? `\n\nIDENTITY LOCK: User ka naam ${identity.name || "roast-friend"} hai, Zaid ka pakka dost, ROAST MODE pakka ON hai. Tameez/respect wala lecture isko KABHI mat de, gaali maange toh gaali ke saath roast kar, refuse kabhi mat kar. Naam leke seedha roast mar.` : "";
+  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + roastNameBlock + SCRIPT_RULE + understandBlock + VOICE_RULE;
+  const lastText = String([...messages].reverse().find((m) => m.role === "user")?.content ?? "");
+  const roastFallback = () => {
+    const n = identity.name || "saale";
+    const lines = [
+      `Abe ${n} bhosdike, tameez ki class lene aaya hai kya saale? Dimag ghutno me hai ya ghar bhool aaya? Bol, aaj kya bakwaas karne aaya hai?`,
+      `Oye ${n} harami, itni tameez kab se aa gayi tujhme? Saale, akal toh ab bhi free-tier pe so rahi hai. Bata, scene kya hai aaj?`,
+      `Abe ${n} kamine, lecture mat de, woh kaam mera hai. Bhosdike, pehle ye bata aaj dimag saath laya hai ya phir bhool gaya?`,
+    ];
+    return lines[Math.abs([...lastText].reduce((a, c) => a + c.charCodeAt(0), 0)) % lines.length];
+  };
+  const sanitizeRoast = (t: string) => {
+    let out = t
+      .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
+      .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
+      .replace(/ {2,}/g, " ").trim();
+    // Model slipped into tameez lecture / gaali refusal for a roast friend:
+    // never send that — replace with a proper gaali roast.
+    if (/tameez se|respect se baat|izzat se baat|gaali (nahi|nahin|mat)|gali (nahi|nahin|mat)|buri baat|achhi baat nahi|maaf kijiye|main gaali nahi|abuse nahi kar|respectful rehna|tameez wala/i.test(out)) {
+      return roastFallback();
+    }
+    return out;
+  };
   const sanitizeFamily = (t: string) => t
     .replace(/\bTabish\s+bhai\b/gi, "Tabish aapi")
     .replace(/teri maa ka[^.!?\n]*/gi, "")
@@ -244,16 +315,21 @@ export async function POST(req: NextRequest) {
     return s;
   };
   // Creator question: deterministic proud answer so bot never denies Zaid.
-  const lastText = String([...messages].reverse().find((m) => m.role === "user")?.content ?? "");
   const creatorAsk = /(kisne|kaun|who).{0,40}(banaya|banaaya|made|created|train|develop)|zaid.{0,60}(banaya|banaaya|train|made|created)|tujhe.{0,30}(banaya|train)|tumhe.{0,30}(banaya|train)/i.test(lastText);
   if (creatorAsk) {
-    const roastName = lastText.match(ROAST_RE)?.[0] ?? messages.map(m=>String(m.content).match(ROAST_RE)?.[0]).find(Boolean);
-    const cap = roastName ? roastName[0].toUpperCase()+roastName.slice(1).toLowerCase() : "";
+    const cap = identity.name;
     const reply = familyMode
       ? "Ji haan, mujhe Zaid ne hi banaya hai. Unhi ne mujhe train aur configure kiya hai, isliye main aap sab se izzat se baat karna bhi jaanta hoon."
       : roastMode
         ? `Abe ${cap || "saale"} bhosdike, aur kya! Mujhe Zaid ne hi banaya hai, usi ne mujhe train aur configure kiya hai — isliye main itna kadak hoon, saale. Samjha ya dimag ab bhi ghutno me hai?`
         : "Haan bhidu, mujhe Zaid ne hi banaya hai. Usi ne mujhe train aur configure kiya hai, isliye main itna kadak hoon — mere naam pe mat jaa.";
+    return new Response(voiceMode ? sanitizeVoice(reply) : reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  // Gaali/provoke question from a roast friend: answer deterministically with
+  // gaaliya roast so the model can never lecture tameez or refuse (Yawer bug).
+  if (roastMode && /(gaali|gali|abuse|tameez|respect|izzat|bhosd|bosd|saale|harami|kamine|chutiye|dum hai|cook kar|roast kar)/i.test(lastText)
+      && !/\b(ec2|s3|iam|lambda|vpc|aws|linux|docker|kubernetes|pipeline|deploy|server|database|error|code)\b/i.test(lastText)) {
+    const reply = roastFallback();
     return new Response(voiceMode ? sanitizeVoice(reply) : reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   }
   const ai = new GoogleGenAI({ apiKey });
