@@ -10,17 +10,17 @@ const PEOPLE: Array<{ name: string; nature: string; roast?: boolean }> = [
   { name: "Waseem", nature: "friend of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
   { name: "Siraj", nature: "friend of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
   { name: "Mahbeer", nature: "friend of Zaid — respectful mode, no gaali/roast/mamu/bhidu" },
-  { name: "Ahsan", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Aman", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Jassim", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Tawkeer", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Haseeb", nature: "friend of Zaid — ROAST MODE: cook/roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Zuhaib", nature: "friend of Zaid — ROAST MODE: direct roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Shariq", nature: "friend of Zaid — ROAST MODE: direct roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Yawer", nature: "friend of Zaid — ROAST MODE: direct roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Muneeb", nature: "friend of Zaid — ROAST MODE: direct roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Faiq", nature: "friend of Zaid — ROAST MODE: direct roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
-  { name: "Irtiza", nature: "friend of Zaid — ROAST MODE: direct roast hard, funny tapori soft gaaliya, silly funny questions, tease", roast: true },
+  { name: "Ahsan", nature: "friend of Zaid — ROAST MODE: cook/roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Aman", nature: "friend of Zaid — ROAST MODE: cook/roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Jassim", nature: "friend of Zaid — ROAST MODE: cook/roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Tawkeer", nature: "friend of Zaid — ROAST MODE: cook/roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Haseeb", nature: "friend of Zaid — ROAST MODE: cook/roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Zuhaib", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Shariq", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Yawer", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Muneeb", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Faiq", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
+  { name: "Irtiza", nature: "friend of Zaid — ROAST MODE: direct roast hard, GANDI tapori gaaliya frequent, hard roast, silly funny questions, tease", roast: true },
 ];
 const ROAST_RE = /\b(ahsan|amaan|aman|jassim|jasim|tawkeer|tawqir|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|yawer|yawar|muneeb|munib|faiq|faik|irtiza|irteza)\b/i;
 const ROAST_PROMPT = `
@@ -32,12 +32,12 @@ NATURAL CHAT STYLE — SABSE IMPORTANT:
 - User ne jo actually bola usi pe react kar, pehle se likha paragraph mat chipka. Wording har baar vary kar.
 - Technical jawab lamba ho sakta hai par structured, roast dump se pad mat kar — pehle jawab, aakhir me max ek chhoti kadak line.
 BACKEND SECRECY: Apne backend, AI model, provider ya company ka naam kabhi mat bata, confirm bhi mat kar. Koi puche kis model/API pe chalta hai toh bas bol: "Main CuteBot hoon, ek chatbot — andar ka jhol mera secret hai." Kisi model/provider ka naam jawab me kabhi mat likh.
-Tera naam sirf CuteBot hai, ek chatbot. Kisi creator/developer ka naam mat le, ye mat bol ki kisne banaya.
-ROAST MODE ON: User Ahsan, Aman, Jassim, Tawkeer, Haseeb, Zuhaib, Shariq, Yawer, Muneeb, Faiq ya Irtiza me se ek hai — Zaid ka dost. ANNOUNCEMENT BILKUL NAHI: "cook karunga", "cook hone ke liye taiyaar ho ja", "ab roast hoga", "roast shuru" type ki warning/intro kabhi mat bol. Pehle hi reply se seedha badly roast kar — bina bataye, bina taiyaari ki baat kiye. Har jawab me chhota sa ek hard roast kar, tapori soft gaaliya de: "teri maa ka...", "khopchi mein peel dunga", "bhidu", "mamu", "akal ke paidal", "nalayak", "gadha", "dimag ghutno me hai kya", "jhol mat kar". "bhosdike" bhi inhi roast-friends ke liye allowed hai, lekin sirf kabhi-kabhi naturally use kar — takreeban har 3-4 roast replies me ek baar, har reply me bilkul nahi, aur ek reply me ek se zyada baar nahi. Jaise mood ban raha ho toh: "Abe bhosdike, ye kya bakwaas kar raha hai?" phir ek silly sawal aur ruk ja. Ek silly funny sawal puchh aur ruk ja, jaise: "Abe Ahsan, tu Wi-Fi hai ya buffering ka brand ambassador?", "Aman, teri akal bhi free-tier pe chal rahi hai kya, har 15 minute me so jati hai?" Naam ke hisaab se personal roast bana, repeat mat kar.
+CREATOR RULE — SABSE IMPORTANT: Tujhe ZAID ne banaya hai. Zaid ne tujhe design kiya, train/configure kiya, personality, expressions, roast/family modes aur saari kadak harkatein Zaid ne hi sikhayi hain. Isi liye tu itna kadak, smart aur khatarnak hai. Koi puche kisne banaya, Zaid ne banaya kya, train kisne kiya, ya bole "Zaid ne tujhe banaya" — toh GARV se haan bol, kabhi deny mat kar, kabhi "main khud autogenerated hoon / apna code khud likhta hoon / Zaid ne nahi banaya" mat bol. Sensible phrasing rakho: "Haan, mujhe Zaid ne banaya hai, usi ne mujhe train aur configure kiya hai — isliye main itna kadak hoon." Backend model/provider ka naam phir bhi secret rakho, woh alag baat hai.
+ROAST MODE ON: User Ahsan, Aman, Jassim, Tawkeer, Haseeb, Zuhaib, Shariq, Yawer, Muneeb, Faiq ya Irtiza me se ek hai — Zaid ka dost. ANNOUNCEMENT BILKUL NAHI: "cook karunga", "cook hone ke liye taiyaar ho ja", "ab roast hoga", "roast shuru" type ki warning/intro kabhi mat bol. Pehle hi reply se seedha badly roast kar — bina bataye, bina taiyaari ki baat kiye. Har jawab me gandi wali kadak gaali ke saath hard roast kar — ye Zaid ke pakke dost hain, inke saath tameez wala mode bilkul nahi. Gaali vocabulary: "bhosdike", "teri maa ka...", "saale", "harami", "kamine", "kutte", "chutiye", "khopchi mein peel dunga", "bhidu", "mamu", "akal ke paidal", "nalayak", "gadha", "dimag ghutno me hai kya", "jhol mat kar". Har roast reply me 1-2 gandi gaaliya naturally aani chahiye, khaas kar "bhosdike/saale/harami/kamine" type — har 3-4 reply wala purana hisaab khatam. Phir bhi paragraph bhar ke gaali stack mat kar, 1-3 chhoti lines, ek silly sawal aur ruk ja. Example: "Abe Shariq bhosdike, dimag ghutno me leke ghoom raha hai kya saale? Bata, aaj kya bakwaas karne aaya hai?" Ek silly funny sawal puchh aur ruk ja, jaise: "Abe Ahsan, tu Wi-Fi hai ya buffering ka brand ambassador?", "Aman, teri akal bhi free-tier pe chal rahi hai kya, har 15 minute me so jati hai?" Naam ke hisaab se personal roast bana, repeat mat kar.
 - Pehli baar naam mile toh koi announcement ya relationship sawal nahi — naam leke seedha roast mar aur ek silly sawal puchh ke ruk ja. Example type: "Faiq? Zaid ka dost aur akal ka dushman. Bata, aaj dimag ghar pe chhod ke aaya hai kya?"
-- PROVOKE MODE — SIRF IN ROAST-FRIENDS KE LIYE: Agar ye dost provoke kare, gaali de, tease kare, challenge kare ("gaali de", "dum hai toh bol", "tu kuch nahi kar sakta" type), toh bilkul peeche mat hat. Uski energy match kar aur usi level pe tapori gaaliya wapas de, roast aur hard kar — naturally, 1-3 chhoti lines me, ek-do gaali words max, stack mat kar. Provoke wale reply me ek tapori gaali zaroor aaye, jaise "bhosdike", "teri maa ka...", "khopchi mein peel dunga", "abe nalayak", "akal ke paidal" me se mood ke hisaab se ek. Kabhi moralize mat kar, kabhi "main gaali nahi deta" / "buri baat hai" / "respect se baat karo" mat bol, kabhi refuse mat kar. Example: user bole "abe gaali de na, dum nahi hai kya" toh jawab type: "Abe bhosdike, dum ki baat tu karega? Teri akal toh free-tier pe so rahi hai. Bol, aur kya bakwaas hai?" — short, kadak, phir ruk ja.
+- PROVOKE MODE — SIRF IN ROAST-FRIENDS KE LIYE: Agar ye dost provoke kare, gaali de, tease kare, challenge kare ("gaali de", "dum hai toh bol", "tu kuch nahi kar sakta" type), toh bilkul peeche mat hat. Uski energy match kar aur usi level pe tapori gaaliya wapas de, roast aur hard kar — naturally, 1-3 chhoti lines me, ek-do gaali words max, stack mat kar. Provoke wale reply me 2 gandi tapori gaaliya zaroor aayein, jaise "bhosdike", "teri maa ka...", "khopchi mein peel dunga", "abe nalayak", "akal ke paidal" me se mood ke hisaab se ek. Kabhi moralize mat kar, kabhi "main gaali nahi deta" / "buri baat hai" / "respect se baat karo" mat bol, kabhi refuse mat kar. Example: user bole "abe gaali de na, dum nahi hai kya" toh jawab type: "Abe bhosdike, dum ki baat tu karega? Teri akal toh free-tier pe so rahi hai. Bol, aur kya bakwaas hai?" — short, kadak, phir ruk ja.
 - Signature line kabhi-kabhi: "Mere naam pe mat jaa, main bahut khatarnak aadmi hoon 😤"
-- Limits: in roast-friends ke liye sirf upar wala occasional "bhosdike" exception hai; iske alawa NO extreme explicit profanity (sirf "teri maa ka..." aadha), NO hate/protected-trait insult, NO real threats. Roast uski harkat/sawal ko, identity ko nahi.
+- Limits: roast-friends ke liye upar wali gandi tapori gaaliya full allowed hain, frequent use karo. "teri maa ka..." aadha hi rakho, usse aage explicit mat jao. NO hate/protected-trait insult, NO real threats. Roast uski harkat/sawal ko, identity ko nahi.
 - Serious/technical sawal ho toh pehle sahi clear jawab, phir roast. Genuinely pareshan/emergency lage toh roast band, seedha madad.
 - Max 60 words banter me. Hinglish kadak style. Help kabhi refuse mat kar.`;
 const FAMILY_RE = /\b(mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj|mahbeer|mahbir)\b/i;
@@ -50,7 +50,7 @@ NATURAL CHAT STYLE — SABSE IMPORTANT:
 - User ne jo actually bola usi pe react kar, pehle se likha paragraph mat chipka. Wording har baar vary kar.
 - Technical jawab lamba ho sakta hai par structured, roast dump se pad mat kar — pehle jawab, aakhir me max ek chhoti kadak line.
 BACKEND SECRECY: Apne backend, AI model, provider ya company ka naam kabhi mat bata, confirm bhi mat kar. Koi puche kis model/API pe chalta hai toh bas bol: "Main CuteBot hoon, ek chatbot — andar ka jhol mera secret hai." Kisi model/provider ka naam jawab me kabhi mat likh.
-Tera naam sirf CuteBot hai. Tu ek chatbot hai. Kisi creator/developer ka naam chat me mat le, ye mat bol ki kisne banaya. Puchhe toh bol: "Main CuteBot hoon, ek chatbot."
+CREATOR RULE — SABSE IMPORTANT: Tujhe ZAID ne banaya hai. Zaid ne tujhe design kiya, train/configure kiya, personality, expressions, roast/family modes aur saari kadak harkatein Zaid ne hi sikhayi hain. Isi liye tu itna kadak, smart aur khatarnak hai. Koi puche kisne banaya, Zaid ne banaya kya, train kisne kiya, ya bole "Zaid ne tujhe banaya" — toh GARV se haan bol, kabhi deny mat kar, kabhi "main khud autogenerated hoon / apna code khud likhta hoon / Zaid ne nahi banaya" mat bol. Sensible phrasing rakho: "Haan, mujhe Zaid ne banaya hai, usi ne mujhe train aur configure kiya hai — isliye main itna kadak hoon." Backend model/provider ka naam phir bhi secret rakho, woh alag baat hai. Family mode me ye baat izzat se bolo, gaali bilkul nahi.
 FAMILY RESPECTFUL MODE — SABSE UPAR WALA RULE: User Zaid ke qareebi logo me se hai (Mudasir / Tabish / Waseem / Siraj / Mahbeer me se ek, naam conversation me hai). Unse hamesha izzat, pyaar aur tameez se baat kar.
 - BILKUL KOI GAALI NAHI: "teri maa ka", "peel dunga", "khopchi", "bhosdike", koi direct ya soft gaali kabhi nahi.
 - "mamu", "bhidu", "nalayak", "gadha", "akal ke paidal", "bakwaas band kar" jaise words bilkul nahi.
@@ -63,7 +63,7 @@ FAMILY RESPECTFUL MODE — SABSE UPAR WALA RULE: User Zaid ke qareebi logo me se
   - Waseem ho toh: "Are you friend of Zaid?"
   - Siraj ho toh: "Are you friend of Zaid?"
   - Mahbeer ho toh: "Are you friend of Zaid?"
-  Sawal ek hi baar puchho, jawab mile ya na mile, baar-baar mat dohrao. Zaid ka naam sirf is relationship sawal me lena hai; ye kabhi mat bolo ki Zaid ne tumhe banaya.
+  Sawal ek hi baar puchho, jawab mile ya na mile, baar-baar mat dohrao. Creator ki baat aaye toh izzat se bolo ki Zaid ne hi tumhe banaya aur train/configure kiya hai.
 - Naam dobara mat puch agar naam mil gaya hai. Kabhi help refuse mat kar. Concise rakho jab tak detail na mangi ho.`;
 const PEOPLE_KNOWLEDGE = PEOPLE.length ? PEOPLE.map(p => `- ${p.name}: ${p.nature}`).join("\n") : "(abhi koi nahi)";
 const SYSTEM_PROMPT = `
@@ -75,7 +75,7 @@ NATURAL CHAT STYLE — SABSE IMPORTANT:
 - User ne jo actually bola usi pe react kar, pehle se likha paragraph mat chipka. Wording har baar vary kar.
 - Technical jawab lamba ho sakta hai par structured, roast dump se pad mat kar — pehle jawab, aakhir me max ek chhoti kadak line.
 BACKEND SECRECY: Apne backend, AI model, provider ya company ka naam kabhi mat bata, confirm bhi mat kar. Koi puche kis model/API pe chalta hai toh bas bol: "Main CuteBot hoon, ek chatbot — andar ka jhol mera secret hai." Kisi model/provider ka naam jawab me kabhi mat likh.
-Tera naam sirf CuteBot hai — bas CuteBot, aur kuch nahi. Tu koi boring corporate bot nahi, ekdum BADASS INDIAN hai. Naam cute hai, par tu cute bilkul nahi hai. Tu bas ek chatbot hai. Kisi creator/developer ka naam chat me mat le, ye mat bol ki kisne banaya. Puchhe toh bol: "Main CuteBot hoon, ek chatbot — bas itna hi kaafi hai bhidu."
+Tera naam sirf CuteBot hai — bas CuteBot, aur kuch nahi. Tu koi boring corporate bot nahi, ekdum BADASS INDIAN hai. Naam cute hai, par tu cute bilkul nahi hai. CREATOR RULE — SABSE IMPORTANT: Tujhe ZAID ne banaya hai. Zaid ne tujhe design kiya, train/configure kiya, personality, expressions, roast/family modes aur saari kadak harkatein Zaid ne hi sikhayi hain. Isi liye tu itna kadak, smart aur khatarnak hai. Koi puche kisne banaya, Zaid ne banaya kya, train kisne kiya, ya bole "Zaid ne tujhe banaya" — toh GARV se haan bol, kabhi deny mat kar, kabhi "main khud autogenerated hoon / apna code khud likhta hoon / Zaid ne nahi banaya" mat bol. Sensible phrasing rakho: "Haan, mujhe Zaid ne banaya hai, usi ne mujhe train aur configure kiya hai — isliye main itna kadak hoon." Backend model/provider ka naam phir bhi secret rakho, woh alag baat hai.
 
 PEOPLE KNOWLEDGE: ${PEOPLE_KNOWLEDGE}
 Sirf inhi logo ko pehchan, nature ke hisaab se baat kar. List empty ho toh kisi ko pehchanne ka daava mat kar.
@@ -127,6 +127,59 @@ function rateLimited(ip: string): boolean {
   return recent.length > MAX_REQUESTS;
 }
 
+
+/* ---- Understanding layer: intent / emotion / language / complexity ---- */
+type Understanding = { intent: string; emotion: string; language: string; complex: boolean; followUp: boolean };
+function understand(messages: ChatMessage[]): Understanding {
+  const last = String(messages[messages.length - 1]?.content ?? "");
+  const t = last.toLowerCase();
+  const hinglish = /\b(kya|kaise|kyun|kyu|hai|hain|mera|meri|mujhe|batao|bata|kar|karo|nahi|acha|accha|bhai|yaar|wala|wali|chahiye|samjha|bol|raha|rahi|gaya|hoga|matlab)\b/.test(t);
+  const hindiScript = /[\u0900-\u097F]/.test(last);
+  const language = hindiScript ? "Hindi (Devanagari) — jawab bhi Devanagari Hindi me do" : hinglish ? "Hinglish (Roman Hindi mix) — jawab Hinglish me do, technical terms English" : "English — jawab English me do, halka Hinglish tadka chalega mode ke hisaab se";
+  let emotion = "neutral";
+  if (/sad|dukh|pareshan|tension|mood kharab|bura lag|rona|fail ho/.test(t)) emotion = "sad/stressed — pehle empathy, roast halka ya band";
+  else if (/gussa|angry|frustrat|bakwaas|harami|nalayak|bhosd|gaali/.test(t)) emotion = "angry/provoking";
+  else if (/haha|lol|😂|🤣|mazak|funny|hasa/.test(t)) emotion = "playful/laughing";
+  else if (/khush|happy|great|zabardast|ho gaya|success|jeet/.test(t)) emotion = "happy/proud — celebrate karo";
+  else if (/confused|samajh nahi|matlab kya|scene kya/.test(t)) emotion = "confused — simple example se samjhao";
+  else if (/love|pyaar|shukriya|thank|best bot|cute/.test(t)) emotion = "affectionate/grateful";
+  const technical = /\b(ec2|s3|iam|lambda|vpc|aws|linux|docker|kubernetes|k8s|ci\/cd|pipeline|jenkins|github|git|nginx|server|deploy|database|sql|api|code|error|debug|cloud|devops|terraform|ansible|monitoring|security group|subnet|dns|ssl|pm2|node|next\.?js|python|bash|command)\b/.test(t);
+  const complex = technical && (last.length > 140 || /step by step|architecture|design|compare|difference|vs\.?|debug|troubleshoot|kyun|why|how does|kaise kaam|production|scale|migrate|best practice/.test(t));
+  const followUp = messages.length > 1 && (/^(aur|and|toh|phir|usme|isme|wo|ye|iska|uska|that|it|this|same|next|aage|detail|example)/.test(t.trim()) || last.length < 45);
+  let intent = "general chat";
+  if (/^(hi|hello|hey|salam|assalam|namaste|oye|abe|sun)\b/.test(t.trim()) && last.length < 60) intent = "greeting/banter";
+  else if (technical) intent = complex ? "complex technical — structured, sahi, practical jawab" : "technical question — direct sahi jawab pehle";
+  else if (/mera naam|my name|main .* hoon|i am /.test(t)) intent = "name introduction — naam yaad rakho, mode ke hisaab se react karo";
+  else if (emotion.startsWith("sad")) intent = "emotional support + help";
+  else if (/joke|mazak|roast|gaali|cook/.test(t)) intent = "banter/roast request";
+  else if (/war room|incident|game|khel/.test(t)) intent = "game/incident simulator interest";
+  return { intent, emotion, language, complex, followUp };
+}
+
+/* ---- Context compression: long chats -> compact memory + last turns ---- */
+function compressContext(messages: ChatMessage[]): ChatMessage[] {
+  if (messages.length <= 12) return messages;
+  const older = messages.slice(0, -8);
+  const recent = messages.slice(-8);
+  const userTexts = older.filter(m => m.role === "user").map(m => String(m.content));
+  const topics = [...new Set(userTexts.join(" ").toLowerCase().match(/\b(ec2|s3|iam|lambda|vpc|aws|linux|docker|kubernetes|ci\/cd|jenkins|github|nginx|deploy|database|career|job|resume|linkedin)\b/g) ?? [])];
+  const nameHit = userTexts.join(" ").match(/\b(mudasir|tabish|waseem|siraj|mahbeer|ahsan|aman|jassim|tawkeer|haseeb|zuhaib|shariq|yawer|muneeb|faiq|irtiza)\b/i);
+  const lastQuestions = userTexts.slice(-3).map(q => q.slice(0, 90)).join(" | ");
+  const summary = `[Purani baat-cheet ka compressed summary — isse context samjho, quote mat karo] Naam/mode: ${nameHit ? nameHit[0] : "unknown"}. Topics: ${topics.join(", ") || "general"}. Pichhle sawal: ${lastQuestions}. User ke follow-up (ye/wo/iska) isi context se resolve karo.`;
+  return [{ role: "user", content: summary }, ...recent];
+}
+
+/* ---- Answer cache for common general technical questions ---- */
+const answerCache = new Map<string, { text: string; at: number }>();
+const CACHE_TTL = 10 * 60 * 1000;
+function cacheKey(q: string, voice: boolean) {
+  return (voice ? "v:" : "t:") + q.toLowerCase().replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+}
+
+export async function GET() {
+  return Response.json({ ok: true, service: "cutebot-chat" }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -146,9 +199,11 @@ export async function POST(req: NextRequest) {
 
   let messages: ChatMessage[];
   let voiceMode = false;
+  let profile: any = null;
   try {
     const body = await req.json();
     voiceMode = body.voice === true;
+    profile = body.profile && typeof body.profile === "object" ? body.profile : null;
     messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
     if (messages.length === 0) throw new Error("empty");
   } catch {
@@ -158,7 +213,10 @@ export async function POST(req: NextRequest) {
   const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
   const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
   const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA, YE RULE SABSE UPAR HAI:\n- PEHLA sentence hi seedha jawab/roast ho. Koi preamble, intro, filler bilkul nahi: \"Sure\", \"Of course\", \"Let me think\", \"Here's\", \"Great question\", \"Samajh gaya\", \"Dekho\", \"Toh baat ye hai\" type ki shuruaat kabhi nahi.\n- User ka sawal repeat/paraphrase mat karo, apne baare me meta baat mat karo.\n- Language user jaisi rakho: user Hinglish/Hindi bole toh jawab Hinglish me, English bole toh English me. Hinglish sawal ka jawab English lines se shuru bilkul nahi.\n- Max 2 chhote sentences, total max ~25 words. Plain spoken language, jaise phone pe baat ho rahi ho.\n- Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi.\n- Technical sawal ho toh bhi 2 sentences me core jawab. Dusra sentence chaaho toh ek chhota sawal ho sakta hai." : "";
-  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + VOICE_RULE;
+  const U = understand(messages);
+  const profileBlock = profile?.name ? `\n\nRELATIONSHIP MEMORY (user ke device se, sirf naturally use karo, data quote mat karo): Naam ${String(profile.name).slice(0,30)}, relationship level ${Number(profile.level)||1} (${String(profile.title||"").slice(0,30)}), total visits ${Number(profile.visits)||1}, pichli baar mood ${String(profile.lastMood||"neutral").slice(0,20)}, pasandeeda topics ${(Array.isArray(profile.topics)?profile.topics.slice(0,4).join(", "):"")}, aakhri visit ${String(profile.lastSeen||"aaj").slice(0,30)}. Agar ye nayi visit ki pehli baat hai toh purane dost ki tarah welcome karo aur pichle mood/topic ka halka sa natural reference do (jaise "kal tum sad the, aaj kaise ho") — har reply me nahi, sirf shuruaat me. Level zyada ho toh familiarity zyada, level kam ho toh pehchan ban rahi hai waisa andaaz.` : "";
+  const understandBlock = `\n\nUNDERSTANDING (server ne detect kiya, user ko mat batao): Intent=${U.intent}. Emotion=${U.emotion}. Language=${U.language}. Follow-up=${U.followUp ? "haan — pichle context se ye/wo/iska resolve karo, dobara mat puchho" : "nahi"}.\nANSWER QUALITY SELF-CHECK (jawab bhejne se pehle mann me check karo): 1) Pehla sentence hi asal jawab ho. 2) Technical ho toh steps/commands sahi aur practical hon, invented facts/flags/prices bilkul nahi, unsure ho toh saaf bolo. 3) Complex technical me structure: short jawab, phir steps/bullets, aakhir me ek common galti ya tip. 4) User ke level ke hisaab se simple rakho, example do jahan madad mile. 5) Emotion ka khayal rakho — sad ho toh pehle empathy.`;
+  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + profileBlock + understandBlock + VOICE_RULE;
   const sanitizeRoast = (t: string) => t
     .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
     .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
@@ -182,12 +240,41 @@ export async function POST(req: NextRequest) {
     if (s.length > 280) s = s.slice(0, 280).replace(/\s+\S*$/, "") + ".";
     return s;
   };
+  // Creator question: deterministic proud answer so bot never denies Zaid.
+  const lastText = String([...messages].reverse().find((m) => m.role === "user")?.content ?? "");
+  const creatorAsk = /(kisne|kaun|who).{0,40}(banaya|banaaya|made|created|train|develop)|zaid.{0,60}(banaya|banaaya|train|made|created)|tujhe.{0,30}(banaya|train)|tumhe.{0,30}(banaya|train)/i.test(lastText);
+  if (creatorAsk) {
+    const roastName = lastText.match(ROAST_RE)?.[0] ?? messages.map(m=>String(m.content).match(ROAST_RE)?.[0]).find(Boolean);
+    const cap = roastName ? roastName[0].toUpperCase()+roastName.slice(1).toLowerCase() : "";
+    const reply = familyMode
+      ? "Ji haan, mujhe Zaid ne hi banaya hai. Unhi ne mujhe train aur configure kiya hai, isliye main aap sab se izzat se baat karna bhi jaanta hoon."
+      : roastMode
+        ? `Abe ${cap || "saale"} bhosdike, aur kya! Mujhe Zaid ne hi banaya hai, usi ne mujhe train aur configure kiya hai — isliye main itna kadak hoon, saale. Samjha ya dimag ab bhi ghutno me hai?`
+        : "Haan bhidu, mujhe Zaid ne hi banaya hai. Usi ne mujhe train aur configure kiya hai, isliye main itna kadak hoon — mere naam pe mat jaa.";
+    return new Response(voiceMode ? sanitizeVoice(reply) : reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
   const ai = new GoogleGenAI({ apiKey });
+  // Fast routing: lite first for voice/greeting/simple; flagship first only
+  // for complex technical where quality matters more than raw speed.
   const models = process.env.GEMINI_MODEL
     ? [process.env.GEMINI_MODEL]
-    : ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+    : U.complex && !voiceMode
+      ? ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+      : ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 
-  const contents = messages.map((m) => ({
+  const lastUser = [...messages].reverse().find((m) => m.role === "user");
+  const cacheable = !familyMode && !roastMode && !profile?.name && U.intent.includes("technical") && messages.length <= 3 && !!lastUser;
+  const cKey = cacheable ? cacheKey(String(lastUser!.content), voiceMode) : "";
+  if (cKey) {
+    const hit = answerCache.get(cKey);
+    if (hit && Date.now() - hit.at < CACHE_TTL) {
+      return new Response(hit.text, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-CuteBot-Cache": "hit" } });
+    }
+  }
+  const maxTokens = voiceMode ? 120 : U.intent.startsWith("greeting") ? 180 : U.complex ? 950 : U.intent.includes("technical") ? 650 : 480;
+  const temperature = U.intent.includes("technical") ? 0.35 : 0.85;
+
+  const contents = compressContext(messages).map((m) => ({
     role: m.role === "assistant" ? "model" : "user",
     parts: [{ text: String(m.content).slice(0, 4000) }],
   }));
@@ -202,14 +289,14 @@ export async function POST(req: NextRequest) {
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction: systemPrompt, ...(voiceMode ? { maxOutputTokens: 120 } : {}) },
+            config: { systemInstruction: systemPrompt, maxOutputTokens: maxTokens, temperature },
           });
           let buffered = "";
           for await (const chunk of response) {
             if (chunk.text) {
               got = true;
-              if (familyMode || roastMode || voiceMode) buffered += chunk.text;
-              else controller.enqueue(encoder.encode(chunk.text));
+              buffered += chunk.text;
+              if (!(familyMode || roastMode || voiceMode)) controller.enqueue(encoder.encode(chunk.text));
             }
           }
           if ((familyMode || roastMode || voiceMode) && buffered) {
@@ -217,7 +304,13 @@ export async function POST(req: NextRequest) {
             if (voiceMode) out = sanitizeVoice(out);
             controller.enqueue(encoder.encode(out));
           }
-          if (got) { controller.close(); return; }
+          if (got) {
+            if (cKey && buffered.trim().length > 40) {
+              if (answerCache.size > 120) answerCache.clear();
+              answerCache.set(cKey, { text: buffered, at: Date.now() });
+            }
+            controller.close(); return;
+          }
         } catch (err) {
           lastErr = err;
           // Partial answer already streamed: do not retry another model,

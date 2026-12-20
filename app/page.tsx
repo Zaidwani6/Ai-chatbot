@@ -1,7 +1,20 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Robot, { type Mood } from "./components/Robot";
+import dynamic from "next/dynamic";
+import type { Mood } from "./components/Robot";
+import {
+  RelationshipMeter, LevelUpCelebration, WarRoom, detectName, detectTopics,
+  levelInfo, loadActiveProfile, loadProfiles, saveProfile, lastSeenLabel, type Profile,
+} from "./components/Extras";
+// Lazy 3D: Three.js chunk loads after first paint, chat is usable instantly.
+const Robot3D = dynamic(() => import("./components/Robot3D"), {
+  ssr: false,
+  loading: () => (
+    <div className="robot-wrap"><div className="robot3d-stage"><div className="robot3d-loading" /></div>
+    <div className="mood-label">CuteBot · ready</div></div>
+  ),
+});
 
 type Message = { role: "user" | "assistant"; content: string };
 /* ---------------- Voice mode (Web Speech API, free, on-device browser voices) ---------------- */
@@ -73,6 +86,14 @@ export default function Home() {
   const speakQueueRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const streamDoneRef = useRef(true);
+  const voiceLevelRef = useRef(0);
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const profileRef = useRef<Profile | null>(null);
+  const [returning, setReturning] = useState<string | null>(null);
+  const [levelUp, setLevelUp] = useState<Profile | null>(null);
+  const [warOpen, setWarOpen] = useState(false);
+  const sessionCounted = useRef(false);
+  useEffect(() => { profileRef.current = profile; }, [profile]);
   useEffect(() => { messagesRef.current = messages; }, [messages]);
   useEffect(() => { voiceOpenRef.current = voiceOpen; }, [voiceOpen]);
   function setMoodFor(m: Mood, ms = 4500) {
@@ -80,10 +101,60 @@ export default function Home() {
     if (moodTimer.current) clearTimeout(moodTimer.current);
     moodTimer.current = setTimeout(() => setMood("idle"), ms);
   }
+  function touchProfile(text: string, xpGain: number, moodGuess?: string): Profile | null {
+    const name = detectName(text) ?? profileRef.current?.name ?? null;
+    if (!name) return null;
+    const existing = loadProfiles()[name.toLowerCase()] ?? profileRef.current;
+    const base: Profile = existing && existing.name.toLowerCase() === name.toLowerCase()
+      ? existing
+      : { name, xp: 0, visits: 1, messages: 0, lastVisit: Date.now(), lastMood: "neutral", topics: [], unlocked: [] };
+    const before = levelInfo(base.xp).level;
+    const topics = [...new Set([...detectTopics(text), ...base.topics])].slice(0, 6);
+    const updated: Profile = {
+      ...base, name, xp: base.xp + xpGain, messages: base.messages + 1,
+      lastVisit: Date.now(), topics,
+      lastMood: moodGuess && moodGuess !== "happy" ? moodGuess : base.lastMood,
+      unlocked: levelInfo(base.xp + xpGain).unlocked,
+    };
+    saveProfile(updated);
+    setProfile(updated);
+    profileRef.current = updated;
+    if (levelInfo(updated.xp).level > before) {
+      setLevelUp(updated);
+      setSendPulse((n) => n + 1);
+      setMood("excited");
+    }
+    return updated;
+  }
+  function profileSummary(p: Profile | null) {
+    if (!p) return undefined;
+    const info = levelInfo(p.xp);
+    return { name: p.name, level: info.level, title: info.title, visits: p.visits,
+      lastMood: p.lastMood, topics: p.topics, lastSeen: lastSeenLabel(p.lastVisit) };
+  }
   useEffect(() => {
     const t = setTimeout(() => setMood((m) => (m === "idle" ? "sleepy" : m)), 90000);
     return () => clearTimeout(t);
   }, [messages]);
+  useEffect(() => {
+    // Relationship Evolution: restore remembered person across visits.
+    const saved = loadActiveProfile();
+    if (saved && !sessionCounted.current) {
+      sessionCounted.current = true;
+      const updated = { ...saved, visits: saved.visits + 1, lastVisit: Date.now() };
+      saveProfile(updated);
+      setProfile(updated);
+      const moodWords: Record<string,string> = { sad:"udaas", sleepy:"neend me", angry:"gusse me", confused:"confused", laugh:"has rahe", love:"khush", excited:"full energy me", dizzy:"chakkar me", shy:"sharma rahe", proud:"proud feel kar rahe" };
+      const moodLine = saved.lastMood && moodWords[saved.lastMood]
+        ? ` ${lastSeenLabel(saved.lastVisit)} tum ${moodWords[saved.lastMood]} the, aaj kaise ho?`
+        : saved.topics.length ? ` ${lastSeenLabel(saved.lastVisit)} ${saved.topics[0]} pe baat hui thi, aaj kya scene hai?` : " Aaj kya scene hai?";
+      setReturning(`Welcome back, ${saved.name}!${moodLine}`);
+    }
+    // Warm serverless functions while user reads the page (faster first reply).
+    const warm = () => { fetch("/api/chat").catch(() => {}); };
+    const ric = (window as any).requestIdleCallback as ((cb: () => void) => void) | undefined;
+    if (ric) ric(warm); else setTimeout(warm, 1200);
+  }, []);
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get("mood") as Mood | null;
     if (q && ALL_MOODS.includes(q)) setMood(q);
@@ -121,6 +192,8 @@ export default function Home() {
     const roastMode = [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(ahsan|aman|jassim|jasim|tawkeer|tawqir|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|yawer|yawar|muneeb|munib|faiq|faik|irtiza|irteza)\b/i.test(m.content));
     const isRude = !familyMode && /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi|bhosd|bosd|gaali de|dum nahi/i.test(question);
     const userMood = detectMood(question);
+    const activeProfile = touchProfile(question, 10, userMood);
+    setReturning(null);
     setSendPulse((n) => n + 1);
     setMood(familyMode ? "listening" : isRude || isRepeat ? (roastMode ? "smirk" : "angry") : userMood !== "happy" ? userMood : "thinking");
     setMessages([...history, { role: "assistant", content: "" }]);
@@ -135,7 +208,7 @@ export default function Home() {
       const res = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history }),
+        body: JSON.stringify({ messages: history, profile: profileSummary(activeProfile) }),
         signal: controller.signal,
       });
       if (!res.ok || !res.body) {
@@ -205,7 +278,9 @@ export default function Home() {
     u.rate = 1.05; u.pitch = 1.0;
     speakQueueRef.current += 1;
     setVoiceState("speaking"); setMood("talking");
+    const levelIv = setInterval(() => { voiceLevelRef.current = 0.3 + Math.random() * 0.6; }, 90);
     u.onend = u.onerror = () => {
+      clearInterval(levelIv); voiceLevelRef.current = 0;
       speakQueueRef.current = Math.max(0, speakQueueRef.current - 1);
       if (speakQueueRef.current === 0) { setMood("idle"); maybeListenAgain(); }
     };
@@ -229,7 +304,27 @@ export default function Home() {
       audioRef.current = audio;
       speakQueueRef.current = 1;
       setVoiceState("speaking"); setMood("talking");
+      let levelRaf = 0;
+      try {
+        const AC = window.AudioContext || (window as any).webkitAudioContext;
+        const actx = new AC();
+        const analyser = actx.createAnalyser();
+        analyser.fftSize = 256;
+        actx.createMediaElementSource(audio).connect(analyser);
+        analyser.connect(actx.destination);
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        const tick = () => {
+          analyser.getByteFrequencyData(data);
+          let sum = 0; for (let i = 2; i < 42; i++) sum += data[i];
+          voiceLevelRef.current = Math.min(1, sum / 40 / 150);
+          levelRaf = requestAnimationFrame(tick);
+        };
+        tick();
+        audio.addEventListener("ended", () => { cancelAnimationFrame(levelRaf); voiceLevelRef.current = 0; void actx.close(); }, { once: true });
+        if (actx.state === "suspended") void actx.resume();
+      } catch { /* waveform is optional */ }
       audio.onended = audio.onerror = () => {
+        cancelAnimationFrame(levelRaf); voiceLevelRef.current = 0;
         URL.revokeObjectURL(url); audioRef.current = null; speakQueueRef.current = 0;
         setMoodFor(detectMood(text), 3500); maybeListenAgain();
       };
@@ -244,6 +339,7 @@ export default function Home() {
 
   async function sendVoice(question: string) {
     const q = question.trim(); if (!q) { setVoiceState("idle"); return; }
+    const activeProfile = touchProfile(q, 15, detectMood(q));
     const history: Message[] = [...messagesRef.current, { role: "user", content: q }];
     setMessages([...history, { role: "assistant", content: "" }]);
     setVoiceText(q); setVoiceReply(""); setVoiceState("thinking"); setMood("thinking");
@@ -253,7 +349,7 @@ export default function Home() {
     let answer = "";
     try {
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history, voice: true }), signal: controller.signal });
+        body: JSON.stringify({ messages: history, voice: true, profile: profileSummary(activeProfile) }), signal: controller.signal });
       if (!res.ok || !res.body) throw new Error("busy");
       const reader = res.body.getReader(); const decoder = new TextDecoder();
       for (;;) {
@@ -346,8 +442,12 @@ export default function Home() {
         </button>
       </header>
 
-      <div className="bot-sticky"><Robot mood={mood} compact={messages.length > 0} pulse={sendPulse} /></div>
+      <div className="bot-sticky">
+        <Robot3D mood={mood} compact={messages.length > 0} pulse={sendPulse} voiceLevelRef={voiceLevelRef} onReaction={(m) => { setMoodFor(m, 1400); if (profileRef.current) touchProfile(profileRef.current.name, 2, m); }} />
+        {profile && <RelationshipMeter profile={profile} compact={messages.length > 0} />}
+      </div>
       <section ref={chatRef} className="chat-scroll">
+        {messages.length === 0 && returning && <div className="rel-greeting">{returning}</div>}
         {messages.length === 0 && (
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", padding: "6px 0 18px" }}>
             {SUGGESTIONS.slice(0, 3).map((s) => (
@@ -396,6 +496,10 @@ export default function Home() {
             style={{ border: "none", borderRadius: 12, padding: "0 16px", minHeight: 44, background: "var(--text)", color: "var(--card)", fontWeight: 800, fontSize: 15, flexShrink: 0, cursor: "pointer" }}>
             🎙 Voice
           </button>
+          <button type="button" onClick={() => { setWarOpen(true); setMood("surprised"); }} aria-label="DevOps War Room game"
+            style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "0 13px", minHeight: 44, background: "var(--card)", color: "var(--text)", fontWeight: 800, fontSize: 14, flexShrink: 0, cursor: "pointer" }}>
+            ⚔ War
+          </button>
           <textarea
             value={input}
             onChange={(e) => { setInput(e.target.value); if (e.target.value.trim() && !loading) setMood("listening"); }}
@@ -419,10 +523,18 @@ export default function Home() {
         </p>
       </form>
 
+      {warOpen && (
+        <WarRoom
+          onClose={() => { setWarOpen(false); setMood("idle"); }}
+          onMood={(m) => setMood(m)}
+          onFinish={(score) => { if (profileRef.current) touchProfile(profileRef.current.name, Math.round(score / 4), "proud"); }}
+        />
+      )}
+      {levelUp && <LevelUpCelebration profile={levelUp} onDone={() => setLevelUp(null)} />}
       {voiceOpen && (
         <div className="voice-overlay" role="dialog" aria-label="CuteBot voice mode">
           <button className="voice-exit" onClick={exitVoice} aria-label="Exit voice mode">✕ Band karo</button>
-          <Robot mood={mood} />
+          <Robot3D mood={mood} voiceLevelRef={voiceLevelRef} onReaction={(m) => { setMoodFor(m, 1400); if (profileRef.current) touchProfile(profileRef.current.name, 2, m); }} />
           <div className="voice-status">
             {voiceState === "listening" ? "Sun raha hoon… bolo" :
              voiceState === "thinking" ? "Soch raha hoon…" :

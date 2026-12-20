@@ -183,3 +183,87 @@ textarea{font-family:inherit}
 .voice-mic:disabled{opacity:.35}
 .voice-mic.listening{animation:micPulse 1.1s ease-in-out infinite}
 @keyframes micPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(0,0,0,.35)}50%{transform:scale(1.07);box-shadow:0 0 0 22px rgba(0,0,0,0)}}
+
+/* ---- CuteBot 3D (Three.js WebGL) ---- */
+.robot3d-stage{position:relative;width:min(348px,88vw);aspect-ratio:1/.94;display:grid;place-items:center;
+  touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent;user-select:none}
+.robot3d-stage:active{cursor:grabbing}
+.robot3d-canvas{width:100%;height:100%;display:block;opacity:0;transition:opacity .45s ease}
+.robot3d-stage.ready .robot3d-canvas{opacity:1}
+.robot3d-loading{position:absolute;width:46%;aspect-ratio:1/1.12;border-radius:50%;
+  background:radial-gradient(circle at 38% 28%,#fff,#d7dae0 58%,#a8adb7);
+  box-shadow:0 24px 44px rgba(15,18,24,.22);animation:robotFloat 2.2s ease-in-out infinite}
+.robot-wrap.compact .robot3d-stage{width:min(178px,50vw)}
+.robot3d-hint{font-size:11px;font-weight:600;letter-spacing:.08em;color:var(--muted);margin-top:3px;text-transform:uppercase}
+.voice-overlay .robot3d-stage{width:min(430px,92vw)}
+@media (max-height:640px){
+  .robot3d-stage{width:min(196px,56vw)}
+  .robot-wrap.compact .robot3d-stage{width:min(128px,40vw)}
+  .robot3d-hint{display:none}
+}
+
+/* ---- Relationship Evolution ---- */
+.rel-meter{display:flex;align-items:center;gap:12px;max-width:520px;margin:2px auto 4px;padding:8px 14px;
+  border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.rel-meter.compact{padding:5px 12px;margin-bottom:2px}
+.rel-ring{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
+.rel-meter.compact .rel-ring{width:34px;height:34px}
+.rel-ring span{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:900;font-size:16px}
+.rel-meter.compact .rel-ring span{width:26px;height:26px;font-size:13px}
+.rel-main{flex:1;min-width:0;text-align:left}
+.rel-title{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rel-xp{color:var(--muted);font-weight:700;font-size:12px}
+.rel-bar{height:7px;border-radius:99px;background:#e4e4e7;overflow:hidden;margin-top:5px}
+.rel-bar>div{height:100%;border-radius:99px;background:linear-gradient(90deg,#111,#6b7280);transition:width .7s cubic-bezier(.34,1.56,.64,1)}
+[data-theme="dark"] .rel-bar{background:#3a3b3f}
+[data-theme="dark"] .rel-bar>div{background:linear-gradient(90deg,#f5f5f5,#9ca3af)}
+.rel-sub{font-size:12px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rel-badges{display:flex;gap:2px;color:#d97706;font-size:15px}
+.rel-greeting{max-width:560px;margin:4px auto 10px;padding:12px 16px;border-radius:16px;text-align:center;
+  background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);font-size:15px;line-height:1.55}
+.levelup-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(10,10,12,.45);overflow:hidden}
+.confetti{position:absolute;top:-4%;border-radius:3px;animation:confettiFall linear forwards;will-change:transform,opacity}
+@keyframes confettiFall{to{transform:translateY(112vh) rotate(720deg);opacity:.15}}
+.levelup-card{position:relative;background:var(--card);color:var(--text);border-radius:24px;padding:30px 34px;text-align:center;
+  box-shadow:0 30px 80px rgba(0,0,0,.4);max-width:min(400px,88vw);animation:facePop .45s cubic-bezier(.34,1.56,.64,1)}
+.levelup-star{font-size:54px;color:#d97706;animation:eyePop .6s ease-in-out infinite alternate}
+.levelup-card h2{font-size:25px;margin:6px 0}
+.levelup-card p{color:var(--muted);line-height:1.55}
+.levelup-unlock{font-weight:800;color:var(--text)!important;margin-top:8px}
+.levelup-card button{margin-top:18px;border:none;border-radius:12px;padding:13px 28px;background:var(--text);color:var(--card);font-weight:800;font-size:15px}
+
+/* ---- DevOps War Room ---- */
+.warroom-overlay{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;
+  padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom));overflow-y:auto;
+  background:radial-gradient(800px 480px at 50% -10%,rgba(220,38,38,.16),transparent 60%),
+  linear-gradient(165deg,#f4f4f5,#cfd0d3);color:var(--text)}
+[data-theme="dark"] .warroom-overlay{background:radial-gradient(800px 480px at 50% -10%,rgba(220,38,38,.22),transparent 60%),linear-gradient(165deg,#26272a,#0e0f10);color:#f5f5f5}
+.warroom-head{display:flex;align-items:center;gap:14px;width:min(620px,100%);margin-top:8px}
+.warroom-icon{font-size:40px}
+.warroom-head h2{font-size:24px;letter-spacing:-.3px}
+.warroom-head p{color:var(--muted);font-weight:700}
+.warroom-score{margin-left:auto;text-align:center;font-size:30px;font-weight:900;line-height:1;
+  background:var(--card);border:1px solid var(--border);border-radius:16px;padding:10px 16px;box-shadow:var(--shadow)}
+.warroom-score small{display:block;font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.warroom-bot{margin:2px 0}
+.warroom-intro{width:min(620px,100%);font-size:17px;line-height:1.6;font-weight:600;text-align:center}
+.warroom-meta{width:min(620px,100%);display:flex;justify-content:space-between;font-weight:800;font-size:13px;color:var(--muted);margin-top:14px}
+.warroom-time.low{color:#dc2626;animation:micPulse .7s ease-in-out infinite}
+.warroom-progress{width:min(620px,100%);height:8px;border-radius:99px;background:rgba(0,0,0,.14);overflow:hidden;margin-top:6px}
+.warroom-progress>div{height:100%;background:linear-gradient(90deg,#dc2626,#f59e0b);border-radius:99px;transition:width .5s ease}
+.warroom-choices{display:grid;gap:11px;width:min(620px,100%);margin-top:18px}
+.warroom-choices button{text-align:left;border:1px solid var(--border);background:var(--card);color:var(--text);
+  border-radius:16px;padding:16px 18px;font-size:15.5px;font-weight:650;line-height:1.45;box-shadow:var(--shadow);
+  transition:transform .15s ease,border-color .15s ease}
+.warroom-choices button:hover{transform:translateY(-2px);border-color:#111}
+.warroom-result{width:min(620px,100%);margin-top:18px;background:var(--card);border:1px solid var(--border);
+  border-radius:20px;padding:22px;text-align:center;box-shadow:var(--shadow);animation:facePop .4s cubic-bezier(.34,1.56,.64,1)}
+.warroom-result p{font-size:16.5px;line-height:1.6}
+.warroom-result h3{font-size:24px;margin-bottom:8px}
+.warroom-points{font-weight:900;color:#16a34a;margin-top:8px}
+.warroom-lesson{margin-top:12px;color:var(--muted)}
+.warroom-next{margin-top:18px;border:none;border-radius:13px;padding:14px 30px;background:#111;color:#fff;font-weight:850;font-size:15.5px}
+[data-theme="dark"] .warroom-next{background:#f5f5f5;color:#111}
+.bot-sticky .robot-wrap.compact .robot3d-stage{width:min(154px,44vw)}
+.warroom-overlay .voice-exit{right:auto;left:16px}
+.warroom-head{margin-top:46px}

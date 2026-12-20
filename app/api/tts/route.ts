@@ -67,6 +67,8 @@ async function synth(apiKey: string, model: string, text: string, withStyle: boo
   return buf.length >= 1000 ? buf : null;
 }
 
+export async function GET() { return Response.json({ ok: true, service: "cutebot-voice" }); }
+
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "Voice unavailable." }, { status: 500 });
@@ -78,7 +80,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     // Short text = faster generation and shorter speech. Voice replies are
     // already capped server-side; this is a safety net.
-    text = String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, 300);
+    text = String(body.text ?? "").replace(/\s+/g, " ").trim().slice(0, 220);
     if (!text) throw new Error("empty");
   } catch {
     return Response.json({ error: "Invalid request body." }, { status: 400 });
