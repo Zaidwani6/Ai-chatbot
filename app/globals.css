@@ -210,35 +210,8 @@ textarea{font-family:inherit}
   .robot3d-hint{display:none}
 }
 
-/* ---- Relationship Evolution ---- */
-.rel-meter{display:flex;align-items:center;gap:12px;max-width:520px;margin:2px auto 4px;padding:8px 14px;
-  border:1px solid var(--border);border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
-.rel-meter.compact{padding:5px 12px;margin-bottom:2px}
-.rel-ring{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:0 0 auto}
-.rel-meter.compact .rel-ring{width:34px;height:34px}
-.rel-ring span{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-weight:900;font-size:16px}
-.rel-meter.compact .rel-ring span{width:26px;height:26px;font-size:13px}
-.rel-main{flex:1;min-width:0;text-align:left}
-.rel-title{font-weight:800;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rel-xp{color:var(--muted);font-weight:700;font-size:12px}
-.rel-bar{height:7px;border-radius:99px;background:#e4e4e7;overflow:hidden;margin-top:5px}
-.rel-bar>div{height:100%;border-radius:99px;background:linear-gradient(90deg,#111,#6b7280);transition:width .7s cubic-bezier(.34,1.56,.64,1)}
-[data-theme="dark"] .rel-bar{background:#3a3b3f}
-[data-theme="dark"] .rel-bar>div{background:linear-gradient(90deg,#f5f5f5,#9ca3af)}
-.rel-sub{font-size:12px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rel-badges{display:flex;gap:2px;color:#d97706;font-size:15px}
-.rel-greeting{max-width:560px;margin:4px auto 10px;padding:12px 16px;border-radius:16px;text-align:center;
+.start-greeting{max-width:560px;margin:4px auto 10px;padding:12px 16px;border-radius:16px;text-align:center;
   background:var(--card);border:1px solid var(--border);box-shadow:var(--shadow);font-size:15px;line-height:1.55}
-.levelup-overlay{position:fixed;inset:0;z-index:80;display:grid;place-items:center;background:rgba(10,10,12,.45);overflow:hidden}
-.confetti{position:absolute;top:-4%;border-radius:3px;animation:confettiFall linear forwards;will-change:transform,opacity}
-@keyframes confettiFall{to{transform:translateY(112vh) rotate(720deg);opacity:.15}}
-.levelup-card{position:relative;background:var(--card);color:var(--text);border-radius:24px;padding:30px 34px;text-align:center;
-  box-shadow:0 30px 80px rgba(0,0,0,.4);max-width:min(400px,88vw);animation:facePop .45s cubic-bezier(.34,1.56,.64,1)}
-.levelup-star{font-size:54px;color:#d97706;animation:eyePop .6s ease-in-out infinite alternate}
-.levelup-card h2{font-size:25px;margin:6px 0}
-.levelup-card p{color:var(--muted);line-height:1.55}
-.levelup-unlock{font-weight:800;color:var(--text)!important;margin-top:8px}
-.levelup-card button{margin-top:18px;border:none;border-radius:12px;padding:13px 28px;background:var(--text);color:var(--card);font-weight:800;font-size:15px}
 
 /* ---- DevOps War Room ---- */
 .warroom-overlay{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;

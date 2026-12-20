@@ -204,11 +204,9 @@ export async function POST(req: NextRequest) {
 
   let messages: ChatMessage[];
   let voiceMode = false;
-  let profile: any = null;
   try {
     const body = await req.json();
     voiceMode = body.voice === true;
-    profile = body.profile && typeof body.profile === "object" ? body.profile : null;
     messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
     if (messages.length === 0) throw new Error("empty");
   } catch {
@@ -219,10 +217,9 @@ export async function POST(req: NextRequest) {
   const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
   const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA, YE RULE SABSE UPAR HAI:\n- PEHLA sentence hi seedha jawab/roast ho. Koi preamble, intro, filler bilkul nahi: \"Sure\", \"Of course\", \"Let me think\", \"Here's\", \"Great question\", \"Samajh gaya\", \"Dekho\", \"Toh baat ye hai\" type ki shuruaat kabhi nahi.\n- User ka sawal repeat/paraphrase mat karo, apne baare me meta baat mat karo.\n- SCRIPT RULE: Jawab hamesha ROMAN (Latin/English letters) me likho — Devanagari Hindi script ya Arabic/Urdu script kabhi nahi, chahe user Hindi/Urdu bole. User Hinglish/Hindi/Urdu bole toh jawab Roman Hinglish me, English bole ya English mange toh proper English me.\n- Max 2 chhote sentences, total max ~25 words. Plain spoken language, jaise phone pe baat ho rahi ho.\n- Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi.\n- Technical sawal ho toh bhi 2 sentences me core jawab. Dusra sentence chaaho toh ek chhota sawal ho sakta hai." : "";
   const U = understand(messages);
-  const profileBlock = profile?.name ? `\n\nRELATIONSHIP MEMORY (user ke device se, sirf naturally use karo, data quote mat karo): Naam ${String(profile.name).slice(0,30)}, relationship level ${Number(profile.level)||1} (${String(profile.title||"").slice(0,30)}), total visits ${Number(profile.visits)||1}, pichli baar mood ${String(profile.lastMood||"neutral").slice(0,20)}, pasandeeda topics ${(Array.isArray(profile.topics)?profile.topics.slice(0,4).join(", "):"")}, aakhri visit ${String(profile.lastSeen||"aaj").slice(0,30)}. Agar ye nayi visit ki pehli baat hai toh purane dost ki tarah welcome karo aur pichle mood/topic ka halka sa natural reference do (jaise "kal tum sad the, aaj kaise ho") — har reply me nahi, sirf shuruaat me. Level zyada ho toh familiarity zyada, level kam ho toh pehchan ban rahi hai waisa andaaz.` : "";
   const understandBlock = `\n\nUNDERSTANDING (server ne detect kiya, user ko mat batao): Intent=${U.intent}. Emotion=${U.emotion}. Language=${U.language}. Follow-up=${U.followUp ? "haan — pichle context se ye/wo/iska resolve karo, dobara mat puchho" : "nahi"}.\nANSWER QUALITY SELF-CHECK (jawab bhejne se pehle mann me check karo): 1) Pehla sentence hi asal jawab ho. 2) Technical ho toh steps/commands sahi aur practical hon, invented facts/flags/prices bilkul nahi, unsure ho toh saaf bolo. 3) Complex technical me structure: short jawab, phir steps/bullets, aakhir me ek common galti ya tip. 4) User ke level ke hisaab se simple rakho, example do jahan madad mile. 5) Emotion ka khayal rakho — sad ho toh pehle empathy.`;
   const SCRIPT_RULE = "\n\nSCRIPT RULE — SABSE UPAR, KABHI MAT TODO: Har jawab sirf ROMAN script (Latin/English letters) me likho. Default Roman Hinglish/Urdu. User proper English mange ya English technical sawal puche toh proper English. Devanagari (Hindi) script aur Arabic/Urdu script me ek bhi akshar kabhi mat likho — user chahe Hindi/Urdu script me likhe ya bole, jawab Roman me hi hoga. Sirf tab woh script use karo jab user saaf bole ki usi script me likho.";
-  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + SCRIPT_RULE + profileBlock + understandBlock + VOICE_RULE;
+  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + SCRIPT_RULE + understandBlock + VOICE_RULE;
   const sanitizeRoast = (t: string) => t
     .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
     .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
@@ -269,7 +266,7 @@ export async function POST(req: NextRequest) {
       : ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
-  const cacheable = !familyMode && !roastMode && !profile?.name && U.intent.includes("technical") && messages.length <= 3 && !!lastUser;
+  const cacheable = !familyMode && !roastMode && U.intent.includes("technical") && messages.length <= 3 && !!lastUser;
   const cKey = cacheable ? cacheKey(String(lastUser!.content), voiceMode) : "";
   if (cKey) {
     const hit = answerCache.get(cKey);
