@@ -79,6 +79,8 @@ export default function Home() {
   const [voiceState, setVoiceState] = useState<VoiceState>("idle");
   const [voiceText, setVoiceText] = useState("");
   const [voiceReply, setVoiceReply] = useState("");
+  const [voiceWord, setVoiceWord] = useState(-1); // word being spoken (highlight sync)
+  const voiceGenRef = useRef(0); // bumped on interrupt/exit to kill the speech pipeline
   const messagesRef = useRef<Message[]>([]);
   const voiceOpenRef = useRef(false);
   const recogRef = useRef<any>(null);
@@ -256,6 +258,7 @@ export default function Home() {
 
 
   function stopVoiceAll() {
+    voiceGenRef.current += 1;
     try { recogRef.current?.abort(); } catch {}
     recogRef.current = null;
     try { window.speechSynthesis?.cancel(); } catch {}
@@ -270,44 +273,60 @@ export default function Home() {
       setTimeout(() => { if (voiceOpenRef.current) startListening(); }, 350);
     }
   }
-  function speakSentence(text: string) {
-    const clean = cleanForSpeech(text);
-    if (!clean || !("speechSynthesis" in window)) return;
-    const u = new SpeechSynthesisUtterance(clean);
-    const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "hi-IN";
-    u.rate = 1.05; u.pitch = 1.0;
-    speakQueueRef.current += 1;
-    setVoiceState("speaking"); setMood("talking");
-    const levelIv = setInterval(() => { voiceLevelRef.current = 0.3 + Math.random() * 0.6; }, 90);
-    u.onend = u.onerror = () => {
-      clearInterval(levelIv); voiceLevelRef.current = 0;
-      speakQueueRef.current = Math.max(0, speakQueueRef.current - 1);
-      if (speakQueueRef.current === 0) { setMood("idle"); maybeListenAgain(); }
-    };
-    window.speechSynthesis.speak(u);
+  /* Synced speech pipeline: text is revealed sentence-by-sentence exactly
+     when that sentence's audio starts (never text-first), with the spoken
+     word highlighted. First sentence TTS starts while the rest of the reply
+     is still streaming; next sentence audio prefetches while current plays. */
+  type SpeechChunk = { text: string; blob: Promise<Blob | null> };
+  function ttsFetch(text: string): Promise<Blob | null> {
+    return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }) })
+      .then(async (res) => (res.ok ? res.blob() : null))
+      .catch(() => null);
   }
+  function makeSpeechPipeline(gen: number, reveal: (sentence: string) => number) {
+    const queue: SpeechChunk[] = [];
+    let playing = false;
+    let resolveDone: () => void = () => {};
+    const done = new Promise<void>((r) => { resolveDone = r; });
+    let streamEnded = false;
+    const alive = () => voiceOpenRef.current && voiceGenRef.current === gen;
 
-  // Natural server voice: ONE request per reply (free quota is small).
-  // Falls back to browser voice only if the server voice fails.
-  async function speakReply(text: string) {
-    const clean = cleanForSpeech(text);
-    if (!clean) { maybeListenAgain(); return; }
-    setVoiceState("thinking"); setMood("thinking");
-    try {
-      const res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean }) });
-      if (!res.ok) throw new Error("tts");
-      const blob = await res.blob();
-      if (!voiceOpenRef.current) return;
+    async function playChunk(chunk: SpeechChunk) {
+      const clean = cleanForSpeech(chunk.text);
+      const blob = await chunk.blob;
+      if (!alive()) return;
+      if (!blob) { // browser-voice fallback, still reveal on speech start
+        await new Promise<void>((resolve) => {
+          if (!("speechSynthesis" in window)) { reveal(chunk.text); resolve(); return; }
+          const u = new SpeechSynthesisUtterance(clean);
+          const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "hi-IN";
+          u.rate = 1.05;
+          let base = 0;
+          const words = chunk.text.trim().split(/\s+/).length;
+          const levelIv = setInterval(() => { voiceLevelRef.current = 0.3 + Math.random() * 0.6; }, 90);
+          u.onstart = () => { base = reveal(chunk.text); setVoiceState("speaking"); setMood("talking"); };
+          u.onboundary = (e: any) => {
+            const upto = clean.slice(0, e.charIndex ?? 0).trim();
+            setVoiceWord(base + (upto ? upto.split(/\s+/).length - 1 : 0));
+          };
+          u.onend = u.onerror = () => {
+            clearInterval(levelIv); voiceLevelRef.current = 0;
+            setVoiceWord(base + words - 1);
+            resolve();
+          };
+          window.speechSynthesis.speak(u);
+        });
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audioRef.current = audio;
-      speakQueueRef.current = 1;
-      setVoiceState("speaking"); setMood("talking");
       let levelRaf = 0;
+      let actx: AudioContext | null = null;
       try {
         const AC = window.AudioContext || (window as any).webkitAudioContext;
-        const actx = new AC();
+        actx = new AC();
         const analyser = actx.createAnalyser();
         analyser.fftSize = 256;
         actx.createMediaElementSource(audio).connect(analyser);
@@ -320,21 +339,55 @@ export default function Home() {
           levelRaf = requestAnimationFrame(tick);
         };
         tick();
-        audio.addEventListener("ended", () => { cancelAnimationFrame(levelRaf); voiceLevelRef.current = 0; void actx.close(); }, { once: true });
         if (actx.state === "suspended") void actx.resume();
-      } catch { /* waveform is optional */ }
-      audio.onended = audio.onerror = () => {
-        cancelAnimationFrame(levelRaf); voiceLevelRef.current = 0;
-        URL.revokeObjectURL(url); audioRef.current = null; speakQueueRef.current = 0;
-        setMoodFor(detectMood(text), 3500); maybeListenAgain();
-      };
-      await audio.play();
-    } catch {
-      if (!voiceOpenRef.current) return;
-      speakQueueRef.current = 0;
-      speakSentence(clean); // browser-voice fallback
-      if (speakQueueRef.current === 0) maybeListenAgain();
+      } catch { /* waveform optional */ }
+      await new Promise<void>((resolve) => {
+        const words = chunk.text.trim().split(/\s+/).length;
+        let base = 0;
+        audio.onplaying = () => { base = reveal(chunk.text); setVoiceState("speaking"); setMood("talking"); };
+        audio.ontimeupdate = () => {
+          if (audio.duration > 0) {
+            const idx = Math.min(words - 1, Math.floor((audio.currentTime / audio.duration) * words));
+            setVoiceWord(base + idx);
+          }
+        };
+        audio.onended = audio.onerror = () => {
+          cancelAnimationFrame(levelRaf); voiceLevelRef.current = 0;
+          setVoiceWord(base + words - 1);
+          URL.revokeObjectURL(url);
+          if (audioRef.current === audio) audioRef.current = null;
+          if (actx) void actx.close();
+          resolve();
+        };
+        audio.play().catch(() => { reveal(chunk.text); resolve(); });
+      });
     }
+
+    async function pump() {
+      if (playing) return;
+      playing = true;
+      speakQueueRef.current = 1;
+      while (queue.length && alive()) {
+        await playChunk(queue.shift()!);
+      }
+      playing = false;
+      speakQueueRef.current = 0;
+      if (streamEnded) resolveDone();
+    }
+    return {
+      push(sentence: string) {
+        const clean = cleanForSpeech(sentence);
+        if (!clean) return;
+        // Prefetch audio immediately (parallel with streaming / playback).
+        queue.push({ text: sentence.trim(), blob: ttsFetch(clean) });
+        void pump();
+      },
+      async finish() {
+        streamEnded = true;
+        if (!playing && queue.length === 0) resolveDone();
+        await done;
+      },
+    };
   }
 
   async function sendVoice(question: string) {
@@ -342,11 +395,40 @@ export default function Home() {
     const activeProfile = touchProfile(q, 15, detectMood(q));
     const history: Message[] = [...messagesRef.current, { role: "user", content: q }];
     setMessages([...history, { role: "assistant", content: "" }]);
-    setVoiceText(q); setVoiceReply(""); setVoiceState("thinking"); setMood("thinking");
+    setVoiceText(q); setVoiceReply(""); setVoiceWord(-1); setVoiceState("thinking"); setMood("thinking");
     streamDoneRef.current = false;
+    const gen = ++voiceGenRef.current;
     const controller = new AbortController(); voiceAbortRef.current = controller;
     const timeout = setTimeout(() => controller.abort(), 45000);
+    let revealed = "";
+    let wordBase = 0;
+    const reveal = (sentence: string) => {
+      const base = wordBase;
+      revealed = revealed ? `${revealed} ${sentence}` : sentence;
+      wordBase += sentence.trim().split(/\s+/).length;
+      setVoiceReply(revealed);
+      setVoiceWord(base);
+      setMessages([...history, { role: "assistant", content: revealed }]);
+      return base;
+    };
+    const pipe = makeSpeechPipeline(gen, reveal);
     let answer = "";
+    let pending = "";
+    let chunks = 0;
+    const flushSentences = (final: boolean) => {
+      // Max 2 TTS chunks per reply (quota): first sentence fast, rest together.
+      if (chunks >= 2) return;
+      if (chunks === 1 && !final) return;
+      const m = pending.match(/^[^.!?\u0964]+[.!?\u0964]+["']?\s*/);
+      if (m && (final || pending.length > m[0].length)) {
+        pipe.push(m[0]);
+        pending = pending.slice(m[0].length);
+        chunks += 1;
+        if (final && pending.trim() && chunks < 2) { pipe.push(pending); pending = ""; chunks += 1; }
+      } else if (final && pending.trim()) {
+        pipe.push(pending); pending = ""; chunks += 1;
+      }
+    };
     try {
       const res = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: history, voice: true, profile: profileSummary(activeProfile) }), signal: controller.signal });
@@ -354,17 +436,25 @@ export default function Home() {
       const reader = res.body.getReader(); const decoder = new TextDecoder();
       for (;;) {
         const chunk = await reader.read(); if (chunk.done) break;
-        answer += decoder.decode(chunk.value, { stream: true });
-        setMessages([...history, { role: "assistant", content: answer }]);
-        setVoiceReply(answer);
+        const piece = decoder.decode(chunk.value, { stream: true });
+        answer += piece;
+        pending += piece;
+        flushSentences(false); // first sentence -> TTS while rest streams
       }
-      if (answer.trim()) await speakReply(answer);
-      else { setVoiceReply("AI is busy, phir se bolo."); await speakReply("AI busy hai, phir se bolo."); }
+      flushSentences(true);
+      if (!answer.trim()) pipe.push("AI busy hai, phir se bolo.");
+      streamDoneRef.current = true;
+      await pipe.finish();
+      if (voiceOpenRef.current && voiceGenRef.current === gen) {
+        setMoodFor(detectMood(answer || "sad"), 3500);
+        maybeListenAgain();
+      }
     } catch {
-      if (voiceOpenRef.current) { setVoiceReply("Kuch gadbad ho gayi, phir se bolo."); setVoiceState("idle"); setMood("sad"); }
+      if (voiceOpenRef.current && voiceGenRef.current === gen) {
+        setVoiceReply("Kuch gadbad ho gayi, phir se bolo."); setVoiceState("idle"); setMood("sad");
+      }
     } finally {
       clearTimeout(timeout); streamDoneRef.current = true; voiceAbortRef.current = null;
-      if (speakQueueRef.current === 0 && voiceOpenRef.current) maybeListenAgain();
     }
   }
 
@@ -547,7 +637,13 @@ export default function Home() {
           ) : (
             <>
               {voiceText && <p className="voice-you">“{voiceText}”</p>}
-              {voiceReply && <p className="voice-reply">{voiceReply}</p>}
+              {voiceReply && (
+                <p className="voice-reply">
+                  {voiceReply.split(/\s+/).map((w, i) => (
+                    <span key={i} className={i === voiceWord ? "vw on" : i < voiceWord ? "vw said" : "vw"}>{w} </span>
+                  ))}
+                </p>
+              )}
             </>
           )}
           <button className={`voice-mic ${voiceState === "listening" ? "listening" : ""}`}
