@@ -350,7 +350,9 @@ export async function POST(req: NextRequest) {
       return new Response(hit.text, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-CuteBot-Cache": "hit" } });
     }
   }
-  const maxTokens = voiceMode ? 120 : U.intent.startsWith("greeting") ? 180 : U.complex ? 950 : U.intent.includes("technical") ? 650 : 480;
+  const maxTokens = voiceMode ? 90 : U.intent.startsWith("greeting") ? 160 : U.complex ? 950 : U.intent.includes("technical") ? 600 : 420;
+  // Minimal/no thinking for fast first token; only complex technical thinks a little.
+  const thinkingConfig = U.complex && !voiceMode ? { thinkingBudget: 512 } : { thinkingBudget: 0 };
   const temperature = U.intent.includes("technical") ? 0.35 : 0.85;
 
   const contents = compressContext(messages).map((m) => ({
@@ -363,41 +365,57 @@ export async function POST(req: NextRequest) {
     async start(controller) {
       let lastErr: unknown;
       for (const model of models) {
-        let got = false;
+        let flushed = false;
+        let raw = "";        // full model text so far
+        let sentLen = 0;     // chars of sanitized output already sent
+        const ac = new AbortController();
+        // Hedge: if this model emits nothing in 8s, abort and try the next
+        // instead of leaving the user staring at "Thinking…" for 30s.
+        const hedge = setTimeout(() => { if (!flushed) ac.abort(); }, 8000);
         try {
           const response = await ai.models.generateContentStream({
             model,
             contents,
-            config: { systemInstruction: systemPrompt, maxOutputTokens: maxTokens, temperature },
+            config: { systemInstruction: systemPrompt, maxOutputTokens: maxTokens, temperature, thinkingConfig, abortSignal: ac.signal },
           });
-          let buffered = "";
-          for await (const chunk of response) {
-            if (chunk.text) {
-              got = true;
-              buffered += chunk.text;
-              // Buffer every mode so the Roman-script guard can run before
-              // anything reaches the user (no Devanagari/Arabic leak).
+          const flush = (final: boolean) => {
+            // Hold the first sentence back for the roast-lecture guard, then
+            // stream word-complete chunks so first token lands fast while the
+            // Roman guard still runs on complete words only.
+            let out = familyMode ? sanitizeFamily(raw) : roastMode ? sanitizeRoast(raw) : raw;
+            out = toRoman(out);
+            if (voiceMode && final) out = sanitizeVoice(out);
+            let upto = out.length;
+            if (!final) {
+              if (!flushed && !/[.!?\n]/.test(out) && out.length < 140) return;
+              const lastSpace = out.lastIndexOf(" ");
+              if (lastSpace <= sentLen) return;
+              upto = lastSpace + 1;
             }
+            if (upto > sentLen) {
+              controller.enqueue(encoder.encode(out.slice(sentLen, upto)));
+              sentLen = upto;
+              flushed = true;
+              clearTimeout(hedge);
+            }
+          };
+          for await (const chunk of response) {
+            if (chunk.text) { raw += chunk.text; flush(false); }
           }
-          if (buffered) {
-            let out = familyMode ? sanitizeFamily(buffered) : roastMode ? sanitizeRoast(buffered) : buffered;
-            out = toRoman(out); // hard guard: never show Devanagari/Arabic script
-            if (voiceMode) out = sanitizeVoice(out);
-            buffered = out;
-            controller.enqueue(encoder.encode(out));
-          }
-          if (got) {
-            if (cKey && buffered.trim().length > 40) {
+          clearTimeout(hedge);
+          if (raw.trim()) {
+            flush(true);
+            if (cKey && raw.trim().length > 40) {
               if (answerCache.size > 120) answerCache.clear();
-              answerCache.set(cKey, { text: buffered, at: Date.now() });
+              answerCache.set(cKey, { text: toRoman(familyMode ? sanitizeFamily(raw) : roastMode ? sanitizeRoast(raw) : raw), at: Date.now() });
             }
             controller.close(); return;
           }
         } catch (err) {
+          clearTimeout(hedge);
           lastErr = err;
-          // Partial answer already streamed: do not retry another model,
-          // that would append a duplicate answer.
-          if (got) { controller.close(); return; }
+          if (flushed) { controller.close(); return; } // partial sent: no duplicate retry
+          // Nothing sent yet (error or hedge abort): try next model.
         }
       }
       console.error("AI request failed", lastErr);

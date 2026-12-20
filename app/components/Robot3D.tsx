@@ -65,7 +65,7 @@ export default function Robot3D({ mood, compact, pulse = 0, voiceLevelRef, onRea
         if (!stage || !canvas || disposed) return;
         const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "high-performance" });
+        const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: (window.devicePixelRatio || 1) < 1.5, powerPreference: "high-performance", stencil: false, depth: true });
         renderer.setClearColor(0x000000, 0);
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -452,7 +452,7 @@ export default function Robot3D({ mood, compact, pulse = 0, voiceLevelRef, onRea
         window.addEventListener("deviceorientation", onTilt);
 
         /* ---- Sizing + adaptive quality ---- */
-        let dprCap = propsRef.current.compact ? 1.25 : 1.5;
+        let dprCap = propsRef.current.compact ? 1.1 : 1.3;
         const resize = () => {
           const w = stage.clientWidth || 300;
           const h = stage.clientHeight || 300;
@@ -472,11 +472,15 @@ export default function Robot3D({ mood, compact, pulse = 0, voiceLevelRef, onRea
         let last = performance.now();
         const start = last;
         let first = true;
-        let frames = 0, fpsTime = 0, emaMs = 16, adapted = 0;
+        let frames = 0, fpsTime = 0, emaMs = 16, adapted = 0, frameNo = 0;
         const animate = () => {
           raf = requestAnimationFrame(animate);
           if (!S.visible || document.hidden) { last = performance.now(); return; }
           const nowMs = performance.now();
+          frameNo++;
+          // Idle/sleepy with no interaction: render at ~30fps, halve GPU work.
+          const idleMood = propsRef.current.mood === "idle" || propsRef.current.mood === "sleepy";
+          if (idleMood && !S.dragging && Math.abs(S.squash) < 0.02 && frameNo % 2 === 0 && first === false) return;
           const rawMs = nowMs - last;
           const dt = Math.min(rawMs / 1000, 0.05);
           last = nowMs;
@@ -487,8 +491,8 @@ export default function Robot3D({ mood, compact, pulse = 0, voiceLevelRef, onRea
             stage.dataset.fps = String(Math.round((frames * 1000) / fpsTime)); stage.dataset.dpr = String(dprCap);
             frames = 0; fpsTime = 0;
             // Adaptive: slow device -> drop resolution, then particles.
-            if (emaMs > 21 && adapted === 0) { adapted = 1; dprCap = 1.15; resize(); }
-            else if (emaMs > 27 && adapted === 1) { adapted = 2; dprCap = 1; bokeh.visible = false; glow.visible = false; resize(); }
+            if (emaMs > 19 && adapted === 0) { adapted = 1; dprCap = 1; resize(); }
+            else if (emaMs > 25 && adapted === 1) { adapted = 2; dprCap = 0.85; bokeh.visible = false; glow.visible = false; resize(); }
           }
 
           const nowSec = nowMs / 1000;

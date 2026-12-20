@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Mood } from "./components/Robot";
 import { toRoman } from "./lib/roman";
-import { WarRoom } from "./components/Extras";
+// War Room game loads only when opened (keeps initial bundle light).
+const WarRoom = dynamic(() => import("./components/Extras").then(m => m.WarRoom), { ssr: false });
 // Lazy 3D: Three.js chunk loads after first paint, chat is usable instantly.
 const Robot3D = dynamic(() => import("./components/Robot3D"), {
   ssr: false,
@@ -22,6 +23,18 @@ function speechCtor(): any {
   const w = window as any;
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 }
+/* iPhone Safari has no SpeechRecognition: record with MediaRecorder
+   (audio/mp4 on iOS) and transcribe server-side via /api/stt. */
+function recorderMime(): string | null {
+  if (typeof window === "undefined" || typeof MediaRecorder === "undefined") return null;
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+  const candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", ""];
+  for (const c of candidates) {
+    if (!c || MediaRecorder.isTypeSupported(c)) return c;
+  }
+  return null;
+}
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
 function cleanForSpeech(t: string): string {
   return t.replace(/```[\s\S]*?```/g, " code text chat me dekh lena. ")
     .replace(/[*_#>`~|]/g, " ").replace(/https?:\/\/\S+/g, "")
@@ -82,6 +95,10 @@ export default function Home() {
   const messagesRef = useRef<Message[]>([]);
   const voiceOpenRef = useRef(false);
   const recogRef = useRef<any>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
+  const unlockedAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
   const voiceAbortRef = useRef<AbortController | null>(null);
   const speakQueueRef = useRef(0);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -213,6 +230,10 @@ export default function Home() {
     voiceGenRef.current += 1;
     try { recogRef.current?.abort(); } catch {}
     recogRef.current = null;
+    try { if (recorderRef.current?.state !== "inactive") recorderRef.current?.stop(); } catch {}
+    recorderRef.current = null;
+    micStreamRef.current?.getTracks().forEach(t => t.stop());
+    micStreamRef.current = null;
     try { window.speechSynthesis?.cancel(); } catch {}
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
     voiceAbortRef.current?.abort();
@@ -272,7 +293,10 @@ export default function Home() {
         return;
       }
       const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
+      // Reuse the element unlocked by the user's tap — iOS blocks fresh
+      // Audio() playback that starts after an async fetch.
+      const audio = unlockedAudioRef.current ?? new Audio();
+      audio.src = url;
       audioRef.current = audio;
       let levelRaf = 0;
       let actx: AudioContext | null = null;
@@ -308,6 +332,7 @@ export default function Home() {
           setVoiceWord(base + words - 1);
           URL.revokeObjectURL(url);
           if (audioRef.current === audio) audioRef.current = null;
+          audio.removeAttribute("src");
           if (actx) void actx.close();
           resolve();
         };
@@ -370,7 +395,8 @@ export default function Home() {
       // Max 2 TTS chunks per reply (quota): first sentence fast, rest together.
       if (chunks >= 2) return;
       if (chunks === 1 && !final) return;
-      const m = pending.match(/^[^.!?\u0964]+[.!?\u0964]+["']?\s*/);
+      const m = pending.match(/^[^.!?\u0964]+[.!?\u0964]+["']?\s*/)
+        || (chunks === 0 && pending.length > 70 ? pending.match(/^[^,;:]{25,90}[,;:]\s*/) : null);
       if (m && (final || pending.length > m[0].length)) {
         pipe.push(m[0]);
         pending = pending.slice(m[0].length);
@@ -409,9 +435,99 @@ export default function Home() {
     }
   }
 
+  async function startRecording() {
+    const mime = recorderMime();
+    if (mime === null) {
+      setVoiceState("error");
+      setVoiceText("Is browser me mic record nahi ho raha. Safari/Chrome update karke phir mic dabao, ya text chat use karo.");
+      return;
+    }
+    try { window.speechSynthesis?.cancel(); } catch {}
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    speakQueueRef.current = 0;
+    let stream = micStreamRef.current;
+    if (!stream || stream.getTracks().every(t => t.readyState === "ended")) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        micStreamRef.current = stream;
+      } catch {
+        setVoiceState("error");
+        setVoiceText("Mic permission band hai — iPhone Settings > Safari > Microphone me Allow karo, phir mic dabao.");
+        return;
+      }
+    }
+    if (!voiceOpenRef.current) return;
+    const chunks: Blob[] = [];
+    let recorder: MediaRecorder;
+    try {
+      recorder = mime ? new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: 64000 }) : new MediaRecorder(stream);
+    } catch {
+      recorder = new MediaRecorder(stream);
+    }
+    recorderRef.current = recorder;
+    const gen = voiceGenRef.current;
+    let heardSpeech = false;
+    let silenceMs = 0;
+    let lastTick = performance.now();
+    let levelIv: ReturnType<typeof setInterval> | null = null;
+    try {
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      if (AC) {
+        if (!audioCtxRef.current) audioCtxRef.current = new AC();
+        const ctx = audioCtxRef.current;
+        void ctx.resume();
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 512;
+        ctx.createMediaStreamSource(stream).connect(analyser);
+        const data = new Uint8Array(analyser.fftSize);
+        levelIv = setInterval(() => {
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) { const v = (data[i] - 128) / 128; sum += v * v; }
+          const rms = Math.sqrt(sum / data.length);
+          voiceLevelRef.current = Math.min(1, rms * 4);
+          const now = performance.now();
+          if (rms > 0.035) { heardSpeech = true; silenceMs = 0; }
+          else if (heardSpeech) {
+            silenceMs += now - lastTick;
+            if (silenceMs > 1300 && recorder.state === "recording") recorder.stop(); // auto-send on silence
+          }
+          lastTick = now;
+        }, 90);
+      }
+    } catch { /* level/silence detection optional; tap-to-stop still works */ }
+    const maxTimer = setTimeout(() => { if (recorder.state === "recording") recorder.stop(); }, 25000);
+    recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = async () => {
+      clearTimeout(maxTimer);
+      if (levelIv) clearInterval(levelIv);
+      voiceLevelRef.current = 0;
+      if (recorderRef.current === recorder) recorderRef.current = null;
+      if (!voiceOpenRef.current || voiceGenRef.current !== gen) return;
+      const blob = new Blob(chunks, { type: recorder.mimeType || mime || "audio/mp4" });
+      if (blob.size < 1200) { setVoiceState("idle"); setMood("idle"); setVoiceText("Kuch suna nahi, mic dabake phir bolo."); return; }
+      setVoiceState("thinking"); setMood("thinking"); setVoiceText("Sun liya, samajh raha hoon…");
+      try {
+        const form = new FormData();
+        form.append("audio", blob, blob.type.includes("mp4") ? "voice.m4a" : "voice.webm");
+        const res = await fetch("/api/stt", { method: "POST", body: form });
+        const data = await res.json().catch(() => ({}));
+        const text = toRoman(String(data.text ?? "").trim());
+        if (!voiceOpenRef.current || voiceGenRef.current !== gen) return;
+        if (text) sendVoice(text);
+        else { setVoiceState("idle"); setMood("idle"); setVoiceText("Samajh nahi aaya, mic dabake phir bolo."); }
+      } catch {
+        if (voiceOpenRef.current) { setVoiceState("idle"); setMood("idle"); setVoiceText("Network gadbad, mic dabake phir bolo."); }
+      }
+    };
+    setVoiceText(""); setVoiceReply(""); setVoiceState("listening"); setMood("listening");
+    try { recorder.start(250); } catch { setVoiceState("idle"); }
+  }
+
   function startListening() {
+    unlockAudio();
     const Ctor = speechCtor();
-    if (!Ctor) { setVoiceState("error"); return; }
+    if (!Ctor) { void startRecording(); return; }
     try { window.speechSynthesis?.cancel(); } catch {}
     if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
     speakQueueRef.current = 0;
@@ -442,15 +558,44 @@ export default function Home() {
     try { recog.start(); } catch { setVoiceState("idle"); }
   }
 
+  function unlockAudio() {
+    // Must run inside the tap handler: unlocks playback on iOS Safari.
+    try {
+      if (!unlockedAudioRef.current) unlockedAudioRef.current = new Audio();
+      const a = unlockedAudioRef.current;
+      a.src = SILENT_WAV;
+      void a.play().then(() => { a.pause(); a.currentTime = 0; }).catch(() => {});
+    } catch { /* ignore */ }
+    try {
+      const AC = window.AudioContext || (window as any).webkitAudioContext;
+      if (AC && !audioCtxRef.current) audioCtxRef.current = new AC();
+      void audioCtxRef.current?.resume();
+    } catch { /* ignore */ }
+    try { window.speechSynthesis?.getVoices(); } catch {}
+    // Warm chat + TTS + STT functions so first reply is not a cold start.
+    fetch("/api/chat").catch(() => {});
+    fetch("/api/tts").catch(() => {});
+    fetch("/api/stt").catch(() => {});
+  }
   function openVoice() {
+    unlockAudio();
     setVoiceOpen(true); setVoiceText(""); setVoiceReply(""); setMood("idle");
-    if (!speechCtor() || !("speechSynthesis" in window)) { setVoiceState("error"); return; }
+    // No "not supported" dead end: SpeechRecognition (Chrome) OR
+    // MediaRecorder + server transcription (iPhone Safari).
+    if (!speechCtor() && recorderMime() === null) {
+      setVoiceState("error");
+      setVoiceText("Is browser me mic record nahi ho raha. Safari/Chrome update karke phir mic dabao, ya text chat use karo.");
+      return;
+    }
     setVoiceState("idle");
-    // Prime voices list (loads async in Chrome).
-    try { window.speechSynthesis.getVoices(); } catch {}
   }
   function voiceButtonTap() {
-    if (voiceState === "listening") { try { recogRef.current?.stop(); } catch {} return; }
+    unlockAudio();
+    if (voiceState === "listening") {
+      try { recogRef.current?.stop(); } catch {}
+      try { if (recorderRef.current?.state === "recording") recorderRef.current.stop(); } catch {}
+      return;
+    }
     if (voiceState === "speaking" || voiceState === "thinking") {
       // Interrupt: stop talking/thinking and listen right away.
       stopVoiceAll(); streamDoneRef.current = true; startListening(); return;
@@ -578,11 +723,11 @@ export default function Home() {
             {voiceState === "listening" ? "Sun raha hoon… bolo" :
              voiceState === "thinking" ? "Soch raha hoon…" :
              voiceState === "speaking" ? "Bol raha hoon — rokne ke liye mic dabao" :
-             voiceState === "error" ? "Voice is browser me support nahi hai" :
+             voiceState === "error" ? "Mic dabake phir try karo" :
              "Mic dabao aur bolo"}
           </div>
           {voiceState === "error" ? (
-            <p className="voice-note">Is browser me voice chat nahi chalega (iPhone Safari me limited hai). Android Chrome ya desktop Chrome/Edge me kholo — text chat yahi chal raha hai.</p>
+            <p className="voice-note">{voiceText || "Mic permission check karke phir mic dabao."}</p>
           ) : (
             <>
               {voiceText && <p className="voice-you">“{voiceText}”</p>}
@@ -596,11 +741,11 @@ export default function Home() {
             </>
           )}
           <button className={`voice-mic ${voiceState === "listening" ? "listening" : ""}`}
-            onClick={voiceButtonTap} disabled={voiceState === "error"}
+            onClick={voiceButtonTap}
             aria-label={voiceState === "listening" ? "Stop listening" : voiceState === "speaking" ? "Interrupt and talk" : "Tap to talk"}>
             {voiceState === "listening" ? "■" : "🎙"}
           </button>
-          <p className="voice-note">Hindi / Hinglish / English — jaise bolo, chalega. Jawab ke baad bot khud sunne lagega.</p>
+          <p className="voice-note">Hindi / Hinglish / English — jaise bolo, chalega. Bol ke ruk jao ya mic dabao, jawab aayega. iPhone pe bhi chalega.</p>
         </div>
       )}
     </main>
