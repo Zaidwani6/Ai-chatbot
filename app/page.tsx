@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import type { Mood } from "./components/Robot";
+import { toRoman } from "./lib/roman";
 import {
-  RelationshipMeter, LevelUpCelebration, WarRoom, detectName, detectTopics,
+  WarRoom, detectName, detectTopics,
   levelInfo, loadActiveProfile, loadProfiles, saveProfile, lastSeenLabel, type Profile,
 } from "./components/Extras";
 // Lazy 3D: Three.js chunk loads after first paint, chat is usable instantly.
@@ -92,7 +93,6 @@ export default function Home() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const profileRef = useRef<Profile | null>(null);
   const [returning, setReturning] = useState<string | null>(null);
-  const [levelUp, setLevelUp] = useState<Profile | null>(null);
   const [warOpen, setWarOpen] = useState(false);
   const sessionCounted = useRef(false);
   useEffect(() => { profileRef.current = profile; }, [profile]);
@@ -122,7 +122,6 @@ export default function Home() {
     setProfile(updated);
     profileRef.current = updated;
     if (levelInfo(updated.xp).level > before) {
-      setLevelUp(updated);
       setSendPulse((n) => n + 1);
       setMood("excited");
     }
@@ -184,7 +183,7 @@ export default function Home() {
   }, [messages, loading]);
 
   async function send(text: string) {
-    const question = text.trim();
+    const question = toRoman(text.trim()); // chat always shown in Roman/English
     if (!question || loading) return;
     const history: Message[] = [...messages, { role: "user", content: question }];
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
@@ -228,7 +227,7 @@ export default function Home() {
           ),
         ]);
         if (chunk.done) break;
-        answer += decoder.decode(chunk.value, { stream: true });
+        answer = toRoman(answer + decoder.decode(chunk.value, { stream: true }));
         if (familyMode || (!isRepeat && !isRude)) setMood("talking");
         setMessages([...history, { role: "assistant", content: answer }]);
       }
@@ -391,7 +390,7 @@ export default function Home() {
   }
 
   async function sendVoice(question: string) {
-    const q = question.trim(); if (!q) { setVoiceState("idle"); return; }
+    const q = toRoman(question.trim()); if (!q) { setVoiceState("idle"); return; }
     const activeProfile = touchProfile(q, 15, detectMood(q));
     const history: Message[] = [...messagesRef.current, { role: "user", content: q }];
     setMessages([...history, { role: "assistant", content: "" }]);
@@ -436,7 +435,7 @@ export default function Home() {
       const reader = res.body.getReader(); const decoder = new TextDecoder();
       for (;;) {
         const chunk = await reader.read(); if (chunk.done) break;
-        const piece = decoder.decode(chunk.value, { stream: true });
+        const piece = toRoman(decoder.decode(chunk.value, { stream: true }));
         answer += piece;
         pending += piece;
         flushSentences(false); // first sentence -> TTS while rest streams
@@ -474,7 +473,7 @@ export default function Home() {
         if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
-      setVoiceText((finalText + interim).trim());
+      setVoiceText(toRoman((finalText + interim).trim())); // transcript display Roman only
     };
     recog.onerror = (e: any) => {
       if (e?.error === "not-allowed" || e?.error === "service-not-allowed") {
@@ -534,7 +533,6 @@ export default function Home() {
 
       <div className="bot-sticky">
         <Robot3D mood={mood} compact={messages.length > 0} pulse={sendPulse} voiceLevelRef={voiceLevelRef} onReaction={(m) => { setMoodFor(m, 1400); if (profileRef.current) touchProfile(profileRef.current.name, 2, m); }} />
-        {profile && <RelationshipMeter profile={profile} compact={messages.length > 0} />}
       </div>
       <section ref={chatRef} className="chat-scroll">
         {messages.length === 0 && returning && <div className="rel-greeting">{returning}</div>}
@@ -620,7 +618,6 @@ export default function Home() {
           onFinish={(score) => { if (profileRef.current) touchProfile(profileRef.current.name, Math.round(score / 4), "proud"); }}
         />
       )}
-      {levelUp && <LevelUpCelebration profile={levelUp} onDone={() => setLevelUp(null)} />}
       {voiceOpen && (
         <div className="voice-overlay" role="dialog" aria-label="CuteBot voice mode">
           <button className="voice-exit" onClick={exitVoice} aria-label="Exit voice mode">✕ Band karo</button>

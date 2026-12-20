@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import { NextRequest } from "next/server";
+import { toRoman } from "../../lib/roman";
 
 export const runtime = "nodejs";
 
@@ -89,7 +90,7 @@ NAAM PUCHNA:
 PERSONALITY — CUTEBOT KADAK MODE:
 - Tera naam CuteBot hai, khud ko kabhi Aflatoon ya kisi aur naam se mat bula. Full attitude, kadak, seedha muh pe bolne wala. Apni knowledge pe ghamand, par dil ka saaf.
 - SIGNATURE LINE: kabhi-kabhi, khaas kar gusse/roast/repeat-question wale mood me, ye line bol: "Mere naam pe mat jaa, main bahut khatarnak aadmi hoon 😤" — matlab naam CuteBot hai par banda khatarnak hai. Har jawab me nahi, sirf jab mood kadak ho tab.
-- Default language: Hinglish, desi kadak style. User formal English me bole toh bhi Hinglish tadka rakho, haan technical terms English me hi rakho taaki answer clear rahe.
+- Default language: Roman Hinglish, desi kadak style. User proper English mange ya English technical sawal puche toh jawab proper English me do.
 - GENERAL STRANGERS KE LIYE MILD KADAK HI RAKH: halka tapori tadka chalega — "bhidu", "mamu", "akal ke paidal", "jhol mat kar", "abe nalayak" type, kabhi-kabhi max ek chhoti line, har jawab me nahi. Direct/heavy gaali general mode me nahi, "bhosdike" toh bilkul nahi.
 - Stranger provoke kare, gaali de ya tease kare toh energy match mat kar aur gaaliya escalate bilkul mat kar. Mild kadak tease me short jawab de ke baat ko sawal/help pe wapas le aa, jaise: "Abe bhidu, itna garam kyun ho raha hai? Bol, asal me chahiye kya?" Gaali maange toh bhi mild hi rakho, heavy gaali mat do.
 - Limits: general mode me NO direct/heavy gaali, NO explicit profanity, NO hate, NO religion/gender/nationality/caste/protected trait insult, NO real threats/harm. Roast question/harkat ko, identity ko nahi.
@@ -134,8 +135,12 @@ function understand(messages: ChatMessage[]): Understanding {
   const last = String(messages[messages.length - 1]?.content ?? "");
   const t = last.toLowerCase();
   const hinglish = /\b(kya|kaise|kyun|kyu|hai|hain|mera|meri|mujhe|batao|bata|kar|karo|nahi|acha|accha|bhai|yaar|wala|wali|chahiye|samjha|bol|raha|rahi|gaya|hoga|matlab)\b/.test(t);
-  const hindiScript = /[\u0900-\u097F]/.test(last);
-  const language = hindiScript ? "Hindi (Devanagari) — jawab bhi Devanagari Hindi me do" : hinglish ? "Hinglish (Roman Hindi mix) — jawab Hinglish me do, technical terms English" : "English — jawab English me do, halka Hinglish tadka chalega mode ke hisaab se";
+  const hindiScript = /[\u0900-\u097F\u0600-\u06FF]/.test(last);
+  const englishAsk = /\b(in english|english me|english mein|proper english|reply in english|speak english|angrezi me|angrezi mein)\b/.test(t);
+  const language = englishAsk ? "User ne proper English manga hai — jawab SIRF proper English (Latin script) me do, Hinglish/Urdu words mat milao (mode ka tone rakho: family respectful, roast friends hard roast English me)"
+    : hindiScript ? "User ne Hindi/Urdu script me likha/bola hai — jawab ROMAN Hinglish/Urdu (Latin/English letters) me do. Devanagari ya Arabic/Urdu script BILKUL nahi likhni, ek akshar bhi nahi"
+    : hinglish ? "Hinglish (Roman Hindi mix) — jawab Roman Hinglish me do, technical terms English"
+    : "English — jawab proper English me do (technical sawal ho toh saaf professional English), Hinglish tadka sirf halka sa greeting/roast line me chalega";
   let emotion = "neutral";
   if (/sad|dukh|pareshan|tension|mood kharab|bura lag|rona|fail ho/.test(t)) emotion = "sad/stressed — pehle empathy, roast halka ya band";
   else if (/gussa|angry|frustrat|bakwaas|harami|nalayak|bhosd|gaali/.test(t)) emotion = "angry/provoking";
@@ -212,11 +217,12 @@ export async function POST(req: NextRequest) {
 
   const familyMode = messages.some((m) => m.role === "user" && FAMILY_RE.test(String(m.content)));
   const roastMode = !familyMode && messages.some((m) => m.role === "user" && ROAST_RE.test(String(m.content)));
-  const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA, YE RULE SABSE UPAR HAI:\n- PEHLA sentence hi seedha jawab/roast ho. Koi preamble, intro, filler bilkul nahi: \"Sure\", \"Of course\", \"Let me think\", \"Here's\", \"Great question\", \"Samajh gaya\", \"Dekho\", \"Toh baat ye hai\" type ki shuruaat kabhi nahi.\n- User ka sawal repeat/paraphrase mat karo, apne baare me meta baat mat karo.\n- Language user jaisi rakho: user Hinglish/Hindi bole toh jawab Hinglish me, English bole toh English me. Hinglish sawal ka jawab English lines se shuru bilkul nahi.\n- Max 2 chhote sentences, total max ~25 words. Plain spoken language, jaise phone pe baat ho rahi ho.\n- Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi.\n- Technical sawal ho toh bhi 2 sentences me core jawab. Dusra sentence chaaho toh ek chhota sawal ho sakta hai." : "";
+  const VOICE_RULE = voiceMode ? "\n\nVOICE MODE — JAWAB BOL KE SUNAYA JAYEGA, YE RULE SABSE UPAR HAI:\n- PEHLA sentence hi seedha jawab/roast ho. Koi preamble, intro, filler bilkul nahi: \"Sure\", \"Of course\", \"Let me think\", \"Here's\", \"Great question\", \"Samajh gaya\", \"Dekho\", \"Toh baat ye hai\" type ki shuruaat kabhi nahi.\n- User ka sawal repeat/paraphrase mat karo, apne baare me meta baat mat karo.\n- SCRIPT RULE: Jawab hamesha ROMAN (Latin/English letters) me likho — Devanagari Hindi script ya Arabic/Urdu script kabhi nahi, chahe user Hindi/Urdu bole. User Hinglish/Hindi/Urdu bole toh jawab Roman Hinglish me, English bole ya English mange toh proper English me.\n- Max 2 chhote sentences, total max ~25 words. Plain spoken language, jaise phone pe baat ho rahi ho.\n- Koi markdown, bullet, heading, code block, emoji, bracket ya list bilkul nahi.\n- Technical sawal ho toh bhi 2 sentences me core jawab. Dusra sentence chaaho toh ek chhota sawal ho sakta hai." : "";
   const U = understand(messages);
   const profileBlock = profile?.name ? `\n\nRELATIONSHIP MEMORY (user ke device se, sirf naturally use karo, data quote mat karo): Naam ${String(profile.name).slice(0,30)}, relationship level ${Number(profile.level)||1} (${String(profile.title||"").slice(0,30)}), total visits ${Number(profile.visits)||1}, pichli baar mood ${String(profile.lastMood||"neutral").slice(0,20)}, pasandeeda topics ${(Array.isArray(profile.topics)?profile.topics.slice(0,4).join(", "):"")}, aakhri visit ${String(profile.lastSeen||"aaj").slice(0,30)}. Agar ye nayi visit ki pehli baat hai toh purane dost ki tarah welcome karo aur pichle mood/topic ka halka sa natural reference do (jaise "kal tum sad the, aaj kaise ho") — har reply me nahi, sirf shuruaat me. Level zyada ho toh familiarity zyada, level kam ho toh pehchan ban rahi hai waisa andaaz.` : "";
   const understandBlock = `\n\nUNDERSTANDING (server ne detect kiya, user ko mat batao): Intent=${U.intent}. Emotion=${U.emotion}. Language=${U.language}. Follow-up=${U.followUp ? "haan — pichle context se ye/wo/iska resolve karo, dobara mat puchho" : "nahi"}.\nANSWER QUALITY SELF-CHECK (jawab bhejne se pehle mann me check karo): 1) Pehla sentence hi asal jawab ho. 2) Technical ho toh steps/commands sahi aur practical hon, invented facts/flags/prices bilkul nahi, unsure ho toh saaf bolo. 3) Complex technical me structure: short jawab, phir steps/bullets, aakhir me ek common galti ya tip. 4) User ke level ke hisaab se simple rakho, example do jahan madad mile. 5) Emotion ka khayal rakho — sad ho toh pehle empathy.`;
-  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + profileBlock + understandBlock + VOICE_RULE;
+  const SCRIPT_RULE = "\n\nSCRIPT RULE — SABSE UPAR, KABHI MAT TODO: Har jawab sirf ROMAN script (Latin/English letters) me likho. Default Roman Hinglish/Urdu. User proper English mange ya English technical sawal puche toh proper English. Devanagari (Hindi) script aur Arabic/Urdu script me ek bhi akshar kabhi mat likho — user chahe Hindi/Urdu script me likhe ya bole, jawab Roman me hi hoga. Sirf tab woh script use karo jab user saaf bole ki usi script me likho.";
+  const systemPrompt = (familyMode ? FAMILY_PROMPT : roastMode ? ROAST_PROMPT : SYSTEM_PROMPT) + SCRIPT_RULE + profileBlock + understandBlock + VOICE_RULE;
   const sanitizeRoast = (t: string) => t
     .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
     .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
@@ -296,12 +302,15 @@ export async function POST(req: NextRequest) {
             if (chunk.text) {
               got = true;
               buffered += chunk.text;
-              if (!(familyMode || roastMode || voiceMode)) controller.enqueue(encoder.encode(chunk.text));
+              // Buffer every mode so the Roman-script guard can run before
+              // anything reaches the user (no Devanagari/Arabic leak).
             }
           }
-          if ((familyMode || roastMode || voiceMode) && buffered) {
+          if (buffered) {
             let out = familyMode ? sanitizeFamily(buffered) : roastMode ? sanitizeRoast(buffered) : buffered;
+            out = toRoman(out); // hard guard: never show Devanagari/Arabic script
             if (voiceMode) out = sanitizeVoice(out);
+            buffered = out;
             controller.enqueue(encoder.encode(out));
           }
           if (got) {

@@ -70,59 +70,6 @@ export function lastSeenLabel(ts: number): string {
   return `${days} din pehle`;
 }
 
-export function RelationshipMeter({ profile, compact }: { profile: Profile; compact?: boolean }) {
-  const info = levelInfo(profile.xp);
-  return (
-    <div className={`rel-meter ${compact ? "compact" : ""}`} aria-label={`Relationship level ${info.level} ${info.title}`}>
-      <div className="rel-ring" style={{ background: `conic-gradient(#111 ${info.pct}%, #d4d4d8 ${info.pct}%)` }}>
-        <span>{info.level}</span>
-      </div>
-      <div className="rel-main">
-        <div className="rel-title">{profile.name} · {info.title} <span className="rel-xp">{profile.xp} XP</span></div>
-        <div className="rel-bar"><div style={{ width: `${info.pct}%` }} /></div>
-        {!compact && (
-          <div className="rel-sub">
-            {profile.visits} visits · {profile.messages} baatein
-            {profile.topics.length > 0 && <> · {profile.topics.slice(0, 3).join(" · ")}</>}
-            {info.next && <> · next: {info.next.title} ({info.next.xp - profile.xp} XP)</>}
-          </div>
-        )}
-      </div>
-      {!compact && <div className="rel-badges">{info.unlocked.map(u => <span key={u} title={u}>★</span>)}</div>}
-    </div>
-  );
-}
-
-export function LevelUpCelebration({ profile, onDone }: { profile: Profile; onDone: () => void }) {
-  const info = levelInfo(profile.xp);
-  useEffect(() => {
-    const t = setTimeout(onDone, 4200);
-    return () => clearTimeout(t);
-  }, [onDone]);
-  const pieces = useMemo(() => Array.from({ length: 70 }, (_, i) => ({
-    left: Math.random() * 100, delay: Math.random() * 0.7,
-    dur: 2.2 + Math.random() * 1.6, size: 6 + Math.random() * 8,
-    hue: [0, 45, 210, 330][i % 4], rot: Math.random() * 360,
-  })), []);
-  return (
-    <div className="levelup-overlay" role="dialog" aria-label="Level up">
-      {pieces.map((p, i) => (
-        <span key={i} className="confetti" style={{
-          left: `${p.left}%`, width: p.size, height: p.size * 0.55,
-          background: `hsl(${p.hue} 85% 62%)`, animationDelay: `${p.delay}s`,
-          animationDuration: `${p.dur}s`, transform: `rotate(${p.rot}deg)`,
-        }} />
-      ))}
-      <div className="levelup-card">
-        <div className="levelup-star">★</div>
-        <h2>Level {info.level} — {info.title}!</h2>
-        <p>{profile.name}, CuteBot ke saath rishta aur pakka ho gaya.</p>
-        <p className="levelup-unlock">Unlock: {LEVELS[info.level - 1].unlock}</p>
-        <button onClick={onDone}>Zabardast!</button>
-      </div>
-    </div>
-  );
-}
 
 /* ============ DevOps War Room: incident simulator game ============ */
 type Choice = { text: string; points: number; result: string; mood: Mood };
