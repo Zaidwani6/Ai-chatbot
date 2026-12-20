@@ -324,3 +324,13 @@ body{background:var(--bg)}
   .chat-column{padding:0 16px}
   .composer{padding-left:12px;padding-right:12px}
 }
+
+/* No robot/avatar: clean text UI only */
+.welcome{padding:12vh 0 8px}
+.voice-orb{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--border)}
+.voice-orb span{width:54px;height:54px;border-radius:50%;background:var(--text);opacity:.9;transition:transform .3s ease}
+.voice-orb.listening span{animation:orbPulse 1.1s ease-in-out infinite}
+.voice-orb.speaking span{animation:orbPulse .55s ease-in-out infinite}
+.voice-orb.thinking span{opacity:.45}
+@keyframes orbPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+@media (prefers-reduced-motion:reduce){.voice-orb span{animation:none}}

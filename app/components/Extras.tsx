@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import Robot, { type Mood } from "./Robot";
+type Mood = string;
 
 /* ============ DevOps War Room: incident simulator game ============ */
 type Choice = { text: string; points: number; result: string; mood: Mood };
@@ -150,7 +150,6 @@ export function WarRoom({ onClose, onMood, onFinish }: {
         </div>
         <div className="warroom-score">{score}<small>score</small></div>
       </div>
-      <div className="warroom-bot"><Robot mood={picked ? picked.mood : done ? "proud" : "thinking"} compact /></div>
       {!done ? (
         <>
           <p className="warroom-intro">{stage === 0 && !picked ? incident.intro : incident.stages[stage].brief}</p>

@@ -2,18 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { Mood } from "./components/Robot";
+type Mood = string;
 import { toRoman } from "./lib/roman";
 // War Room game loads only when opened (keeps initial bundle light).
 const WarRoom = dynamic(() => import("./components/Extras").then(m => m.WarRoom), { ssr: false });
-// Lazy 3D: Three.js chunk loads after first paint, chat is usable instantly.
-const Robot3D = dynamic(() => import("./components/Robot3D"), {
-  ssr: false,
-  loading: () => (
-    <div className="robot-wrap"><div className="robot3d-stage"><div className="robot3d-loading" /></div>
-    <div className="mood-label">CuteBot · ready</div></div>
-  ),
-});
 
 type Message = { role: "user" | "assistant"; content: string };
 /* ---------------- Voice mode (Web Speech API, free, on-device browser voices) ---------------- */
@@ -623,10 +615,6 @@ export default function Home() {
           {dark ? "☀" : "☾"}
         </button>
       </header>
-
-      <div className={`bot-row ${messages.length > 0 ? "chatting" : "hero"}`}>
-        <Robot3D mood={mood} compact={messages.length > 0} pulse={sendPulse} voiceLevelRef={voiceLevelRef} onReaction={(m) => setMoodFor(m, 1400)} />
-      </div>
       <section ref={chatRef} className="chat-scroll">
         <div className="chat-column">
         {messages.length === 0 && (
@@ -694,7 +682,7 @@ export default function Home() {
       {voiceOpen && (
         <div className="voice-overlay" role="dialog" aria-label="CuteBot voice mode">
           <button className="voice-exit" onClick={exitVoice} aria-label="Exit voice mode">✕ Band karo</button>
-          <Robot3D mood={mood} voiceLevelRef={voiceLevelRef} onReaction={(m) => setMoodFor(m, 1400)} />
+          <div className={`voice-orb ${voiceState}`} aria-hidden="true"><span /></div>
           <div className="voice-status">
             {voiceState === "listening" ? "Sun raha hoon… bolo" :
              voiceState === "thinking" ? "Soch raha hoon…" :
