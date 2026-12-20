@@ -612,100 +612,76 @@ export default function Home() {
   return (
     <main className="app-shell">
       <header className="app-header">
-        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--text)", color: "var(--card)", display: "grid", placeItems: "center", fontWeight: 800, fontSize: 13, letterSpacing: 1 }}>CB</div>
-          <div>
-            <div style={{ fontWeight: 800, fontSize: 19, letterSpacing: -0.3 }}>CuteBot</div>
-            <div style={{ color: "var(--muted)", fontSize: 13 }}>developed and designed by Zaid</div>
+        <div className="brand">
+          <div className="brand-mark">CB</div>
+          <div className="brand-text">
+            <div className="brand-name">CuteBot</div>
+            <div className="brand-sub">developed and designed by Zaid</div>
           </div>
         </div>
-        <button
-          onClick={() => setDark(!dark)}
-          aria-label="Toggle dark mode"
-          style={{ border: "1px solid var(--border)", background: "var(--card)", color: "var(--text)", borderRadius: 999, padding: "8px 14px", fontSize: 13, fontWeight: 600 }}
-        >
-          {dark ? "☀ Light" : "🌙 Dark"}
+        <button onClick={() => setDark(!dark)} aria-label="Toggle dark mode" className="icon-btn" title={dark ? "Light mode" : "Dark mode"}>
+          {dark ? "☀" : "☾"}
         </button>
       </header>
 
-      <div className="bot-sticky">
+      <div className={`bot-row ${messages.length > 0 ? "chatting" : "hero"}`}>
         <Robot3D mood={mood} compact={messages.length > 0} pulse={sendPulse} voiceLevelRef={voiceLevelRef} onReaction={(m) => setMoodFor(m, 1400)} />
       </div>
       <section ref={chatRef} className="chat-scroll">
-        {messages.length === 0 && <div className="start-greeting">Assalam-o-alaikum! Main CuteBot hoon. Pehle apna naam batao, phir baat shuru karte hain.</div>}
+        <div className="chat-column">
         {messages.length === 0 && (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "center", padding: "6px 0 18px" }}>
-            {SUGGESTIONS.slice(0, 3).map((s) => (
-              <button key={s} onClick={() => send(s)}
-                style={{ border: "1px solid var(--border)", background: "var(--card)", color: "var(--text)", borderRadius: 999, padding: "8px 14px", fontSize: 13, boxShadow: "var(--shadow)" }}>
-                {s}
-              </button>
-            ))}
+          <div className="welcome">
+            <h1>Assalam-o-alaikum!</h1>
+            <p>Main CuteBot hoon. Pehle apna naam batao, phir baat shuru karte hain.</p>
+            <div className="chips">
+              {SUGGESTIONS.map((s) => (
+                <button key={s} onClick={() => send(s)} className="chip">{s}</button>
+              ))}
+            </div>
           </div>
         )}
 
         {messages.map((m, i) => (
-          <div key={i} style={{ display: "flex", justifyContent: m.role === "user" ? "flex-end" : "flex-start", marginBottom: 14 }}>
-            <div
-              style={{
-                maxWidth: "82%",
-                padding: "12px 16px",
-                borderRadius: m.role === "user" ? "18px 18px 4px 18px" : "18px 18px 18px 4px",
-                background: m.role === "user" ? "var(--user-bubble)" : "var(--surface)",
-                color: m.role === "user" ? "var(--user-text)" : "var(--text)",
-                border: m.role === "user" ? "none" : "1px solid var(--border)",
-                whiteSpace: "pre-wrap",
-                lineHeight: 1.6,
-                fontSize: 15,
-              }}
-            >
-              {m.content || (loading ? "Thinking…" : "")}
+          <div key={i} className={`msg-row ${m.role}`}>
+            {m.role === "assistant" && <div className="msg-avatar" aria-hidden="true">CB</div>}
+            <div className={`msg ${m.role}`}>
+              {m.content || (loading ? <span className="typing"><i /><i /><i /></span> : "")}
               {m.role === "assistant" && m.content && (
-                <div>
-                  <button
-                    onClick={() => copy(m.content, i)}
-                    style={{ marginTop: 8, border: "none", background: "transparent", color: "var(--accent)", fontSize: 12, fontWeight: 700, padding: 0 }}
-                  >
-                    {copied === i ? "✓ Copied" : "Copy answer"}
+                <div className="msg-actions">
+                  <button onClick={() => copy(m.content, i)} className="copy-btn" aria-label="Copy answer">
+                    {copied === i ? "✓ Copied" : "⧉ Copy"}
                   </button>
                 </div>
               )}
             </div>
           </div>
         ))}
+        </div>
       </section>
 
       <form className="composer" onSubmit={(e) => { e.preventDefault(); send(input); }}>
-        <div style={{ display: "flex", gap: 10, border: "1px solid var(--border)", borderRadius: 16, padding: 8, background: "var(--card)", boxShadow: "var(--shadow)" }}>
-          <button type="button" onClick={openVoice} aria-label="Voice mode — bol ke baat karo"
-            style={{ border: "none", borderRadius: 12, padding: "0 16px", minHeight: 44, background: "var(--text)", color: "var(--card)", fontWeight: 800, fontSize: 15, flexShrink: 0, cursor: "pointer" }}>
-            🎙 Voice
-          </button>
-          <button type="button" onClick={() => { setWarOpen(true); setMood("surprised"); }} aria-label="DevOps War Room game"
-            style={{ border: "1px solid var(--border)", borderRadius: 12, padding: "0 13px", minHeight: 44, background: "var(--card)", color: "var(--text)", fontWeight: 800, fontSize: 14, flexShrink: 0, cursor: "pointer" }}>
-            ⚔ War
-          </button>
+        <div className="composer-pill">
+          <button type="button" onClick={openVoice} aria-label="Voice mode — bol ke baat karo" title="Voice" className="pill-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button>
+          <button type="button" onClick={() => { setWarOpen(true); setMood("surprised"); }} aria-label="DevOps War Room game" title="War Room" className="pill-icon war"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l11 11M20 4L9 15M14 4h6v6M4 14v6h6"/></svg></button>
           <textarea
             value={input}
             onChange={(e) => { setInput(e.target.value); if (e.target.value.trim() && !loading) setMood("listening"); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
-            placeholder="Ask about AWS, Linux, CI/CD…"
+            placeholder="Message CuteBot…"
             rows={1}
-            style={{ flex: 1, border: "none", outline: "none", resize: "none", background: "transparent", color: "var(--text)", fontSize: 15, padding: "10px 8px" }}
+            aria-label="Message CuteBot"
           />
           <button
             type={loading ? "button" : "submit"}
             onClick={loading ? () => abortRef.current?.abort() : undefined}
             disabled={!loading && !input.trim()}
             aria-label={loading ? "Stop generating" : "Send message"}
-            style={{ border: "none", borderRadius: 12, padding: "0 20px", minWidth: 96, minHeight: 44, background: "var(--text)", color: "var(--card)", fontWeight: 800, fontSize: 15, opacity: 1, visibility: "visible", flexShrink: 0, cursor: "pointer" }}
+            className="send-btn"
           >
-            {loading ? "■ Stop" : "Send ➤"}
+            {loading ? "■" : "↑"}
           </button>
         </div>
-        <p className="powered-note">
-          CuteBot · Answers can be wrong — verify before using in production.
-        </p>
+        <p className="powered-note">CuteBot can make mistakes — verify important answers.</p>
       </form>
 
       {warOpen && (

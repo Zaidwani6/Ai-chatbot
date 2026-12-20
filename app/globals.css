@@ -251,3 +251,76 @@ textarea{font-family:inherit}
 .voice-reply .vw{opacity:.45;transition:opacity .15s}
 .voice-reply .vw.said{opacity:.85}
 .voice-reply .vw.on{opacity:1;font-weight:800;background:rgba(255,143,179,.35);border-radius:6px;padding:0 2px}
+
+/* ===== Streamlined chat UI (chatbotapp-style) ===== */
+:root{--bg:#ffffff;--surface:#f4f4f4;--card:#ffffff;--text:#0d0d0d;--muted:#6b6b6b;--border:#e5e5e5;--user-bubble:#f0f0f0;--user-text:#0d0d0d;--shadow:0 4px 24px rgba(0,0,0,.08)}
+[data-theme="dark"]{--bg:#212121;--surface:#2f2f2f;--card:#2f2f2f;--text:#ececec;--muted:#a8a8a8;--border:#3d3d3d;--user-bubble:#2f2f2f;--user-text:#ececec;--shadow:0 4px 24px rgba(0,0,0,.4)}
+body{background:var(--bg)}
+[data-theme="dark"] body{background:var(--bg)}
+.app-shell{max-width:none;padding:0;height:100dvh}
+.app-header{padding:10px 16px;border-bottom:none;max-width:1100px;width:100%;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px}
+.brand-mark{width:34px;height:34px;border-radius:10px;background:var(--text);color:var(--bg);display:grid;place-items:center;font-weight:800;font-size:12px;letter-spacing:.5px}
+.brand-name{font-weight:700;font-size:16px;line-height:1.15}
+.brand-sub{color:var(--muted);font-size:11.5px;line-height:1.2}
+.icon-btn{width:38px;height:38px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--text);font-size:17px;display:grid;place-items:center}
+.icon-btn:hover{background:var(--surface)}
+/* Bot: hero in empty state, compact avatar row while chatting */
+.bot-row{flex:0 0 auto;display:flex;justify-content:center;transition:all .35s ease}
+.bot-row .robot-wrap{padding:0}
+.bot-row.hero .robot3d-stage{width:min(190px,52vw);border-radius:28px;box-shadow:0 16px 40px rgba(10,8,24,.28)}
+.bot-row.chatting{justify-content:flex-start;max-width:768px;width:100%;margin:0 auto;padding:2px 20px 0}
+.bot-row.chatting .robot-wrap{display:flex;align-items:center;gap:10px}
+.bot-row.chatting .robot3d-stage{width:58px;border-radius:16px;box-shadow:none}
+.bot-row .robot3d-hint{display:none}
+.bot-row.hero .mood-label{margin-top:6px;font-size:10.5px}
+.bot-row.chatting .mood-label{margin-top:0;font-size:10px}
+.chat-scroll{padding:8px 0 16px}
+.chat-column{max-width:768px;margin:0 auto;padding:0 20px}
+.welcome{text-align:center;padding:18px 0 8px}
+.welcome h1{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.welcome p{color:var(--muted);font-size:15px;margin-top:8px;line-height:1.55}
+.chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:22px}
+.chip{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:999px;padding:9px 15px;font-size:13.5px;transition:background .15s}
+.chip:hover{background:var(--surface)}
+.msg-row{display:flex;margin-bottom:22px}
+.msg-row.user{justify-content:flex-end}
+.msg-row.assistant{gap:12px}
+.msg-avatar{flex:0 0 auto;width:30px;height:30px;border-radius:50%;background:var(--text);color:var(--bg);display:grid;place-items:center;font-size:10px;font-weight:800;margin-top:2px}
+.msg{white-space:pre-wrap;line-height:1.65;font-size:15.5px;word-break:break-word}
+.msg.user{background:var(--user-bubble);color:var(--user-text);border-radius:22px;padding:10px 16px;max-width:78%}
+.msg.assistant{flex:1;min-width:0;padding-top:3px}
+.msg-actions{margin-top:6px}
+.copy-btn{border:none;background:transparent;color:var(--muted);font-size:12px;font-weight:600;padding:4px 6px;border-radius:8px}
+.copy-btn:hover{background:var(--surface);color:var(--text)}
+.typing{display:inline-flex;gap:5px;padding:6px 0}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:thinkDot 1s ease-in-out infinite}
+.typing i:nth-child(2){animation-delay:.18s}.typing i:nth-child(3){animation-delay:.36s}
+/* Pill composer */
+.composer{max-width:768px;width:100%;margin:0 auto;padding:6px 16px calc(10px + env(safe-area-inset-bottom))}
+.composer-pill{display:flex;align-items:flex-end;gap:4px;border:1px solid var(--border);border-radius:28px;padding:6px 6px 6px 8px;background:var(--card);box-shadow:var(--shadow)}
+.composer-pill:focus-within{border-color:#b9b9b9}
+[data-theme="dark"] .composer-pill:focus-within{border-color:#555}
+.composer-pill textarea{flex:1;border:none;outline:none;resize:none;background:transparent;color:var(--text);font-size:15.5px;line-height:1.45;padding:9px 6px;max-height:120px;min-width:0}
+.pill-icon{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:transparent;font-size:17px;display:grid;place-items:center;color:var(--text)}
+.pill-icon:hover{background:var(--surface)}
+.send-btn{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:var(--text);color:var(--bg);font-size:18px;font-weight:800;display:grid;place-items:center;opacity:1;visibility:visible}
+.send-btn:disabled{opacity:.25;cursor:default}
+.powered-note{font-size:11.5px;margin-top:7px}
+/* Voice overlay clean */
+.voice-overlay{background:var(--bg);color:var(--text)}
+[data-theme="dark"] .voice-overlay{background:var(--bg);color:var(--text)}
+.voice-overlay .robot3d-stage{width:min(300px,80vw)}
+@media (max-height:640px){
+  .bot-row.hero .robot3d-stage{width:min(120px,36vw)}
+  .bot-row.chatting .robot3d-stage{width:46px}
+  .welcome h1{font-size:24px}
+  .powered-note{display:none}
+  .app-header{padding:6px 14px}
+}
+@media (max-width:520px){
+  .welcome h1{font-size:26px}
+  .msg.user{max-width:86%}
+  .chat-column{padding:0 16px}
+  .composer{padding-left:12px;padding-right:12px}
+}
