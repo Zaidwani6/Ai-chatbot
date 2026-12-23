@@ -73,6 +73,10 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [dark, setDark] = useState(false);
   const [copied, setCopied] = useState<number | null>(null);
+  const [copyFailed, setCopyFailed] = useState<number | null>(null);
+  const loadingRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const analyserSrcRef = useRef<MediaElementAudioSourceNode | null>(null);
   const chatRef = useRef<HTMLElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const [mood, setMood] = useState<Mood>("idle");
@@ -113,6 +117,7 @@ export default function Home() {
     try {
       localStorage.removeItem("cutebot-profiles-v1");
       localStorage.removeItem("cutebot-active-profile");
+      if (localStorage.getItem("cutebot-theme") === "dark") setDark(true);
     } catch { /* private mode */ }
     // Warm serverless functions while user reads the page (faster first reply).
     const warm = () => { fetch("/api/chat").catch(() => {}); };
@@ -136,7 +141,15 @@ export default function Home() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
+    try { localStorage.setItem("cutebot-theme", dark ? "dark" : "light"); } catch { /* private mode */ }
   }, [dark]);
+  // Auto-grow composer up to its CSS max-height.
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.style.height = "auto";
+    ta.style.height = Math.min(ta.scrollHeight, 120) + "px";
+  }, [input]);
 
   useEffect(() => {
     // Scroll ONLY the chat pane. scrollIntoView() also scrolls the page,
@@ -147,7 +160,8 @@ export default function Home() {
 
   async function send(text: string) {
     const question = toRoman(text.trim()); // chat always shown in Roman/English
-    if (!question || loading) return;
+    if (!question || loadingRef.current) return;
+    loadingRef.current = true;
     const history: Message[] = [...messages, { role: "user", content: question }];
     const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
     const prevUser = [...messages].reverse().find((m) => m.role === "user");
@@ -195,7 +209,8 @@ export default function Home() {
       }
       if (!answer.trim()) {
         setMoodFor("sad");
-        setMessages([...history, { role: "assistant", content: "AI is busy, please try again in a moment." }]);
+        setInput(question);
+        setMessages([...history, { role: "assistant", content: "Abhi AI busy hai bhidu, ek minute ruk ke phir bhej." }]);
       } else {
         const answerMood = detectMood(answer);
         setMoodFor(familyMode ? (answerMood === "angry" || answerMood === "smirk" ? "happy" : answerMood)
@@ -206,13 +221,15 @@ export default function Home() {
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
       const msg = aborted
-        ? "Request timed out / stopped. Tap Send to try again."
-        : err instanceof Error ? err.message : "Something went wrong";
+        ? "Rok diya. Sawal neeche wapas rakh diya hai, Send dabake phir bhej sakte ho."
+        : "Network ya server me gadbad hai bhidu. Sawal neeche wapas rakh diya hai, phir try karo.";
       setMoodFor("sad");
-      setMessages([...history, { role: "assistant", content: answer ? `${answer}\n\n[${msg}]` : `Sorry — ${msg}` }]);
+      if (!answer) setInput(question);
+      setMessages([...history, { role: "assistant", content: answer ? `${answer}\n\n[${msg}]` : msg }]);
     } finally {
       clearTimeout(timeout);
       abortRef.current = null;
+      loadingRef.current = false;
       setLoading(false);
     }
   }
@@ -245,6 +262,7 @@ export default function Home() {
   type SpeechChunk = { text: string; blob: Promise<Blob | null> };
   function ttsFetch(text: string): Promise<Blob | null> {
     return fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(12000),
       body: JSON.stringify({ text }) })
       .then(async (res) => (res.ok ? res.blob() : null))
       .catch(() => null);
@@ -268,14 +286,22 @@ export default function Home() {
           const v = pickVoice(); if (v) { u.voice = v; u.lang = v.lang; } else u.lang = "hi-IN";
           u.rate = 1.05;
           let base = 0;
+          let revealed = false;
+          const doReveal = () => { if (!revealed) { revealed = true; base = reveal(chunk.text); setVoiceState("speaking"); setMood("talking"); } };
           const words = chunk.text.trim().split(/\s+/).length;
           const levelIv = setInterval(() => { voiceLevelRef.current = 0.3 + Math.random() * 0.6; }, 90);
-          u.onstart = () => { base = reveal(chunk.text); setVoiceState("speaking"); setMood("talking"); };
+          // Some browsers never fire onstart/onend for fallback voices:
+          // reveal the text anyway so the reply is never invisible.
+          const revealTimer = setTimeout(doReveal, 1200);
+          const doneTimer = setTimeout(() => { doReveal(); clearInterval(levelIv); voiceLevelRef.current = 0; resolve(); }, 20000);
+          u.onstart = () => { clearTimeout(revealTimer); doReveal(); };
           u.onboundary = (e: any) => {
             const upto = clean.slice(0, e.charIndex ?? 0).trim();
             setVoiceWord(base + (upto ? upto.split(/\s+/).length - 1 : 0));
           };
           u.onend = u.onerror = () => {
+            clearTimeout(revealTimer); clearTimeout(doneTimer);
+            doReveal();
             clearInterval(levelIv); voiceLevelRef.current = 0;
             setVoiceWord(base + words - 1);
             resolve();
@@ -291,13 +317,16 @@ export default function Home() {
       audio.src = url;
       audioRef.current = audio;
       let levelRaf = 0;
-      let actx: AudioContext | null = null;
       try {
         const AC = window.AudioContext || (window as any).webkitAudioContext;
-        actx = new AC();
+        if (!audioCtxRef.current) audioCtxRef.current = new AC();
+        const actx = audioCtxRef.current;
         const analyser = actx.createAnalyser();
         analyser.fftSize = 256;
-        actx.createMediaElementSource(audio).connect(analyser);
+        // createMediaElementSource may run only ONCE per element; closing
+        // the context afterwards silences every later reply. Reuse both.
+        if (!analyserSrcRef.current) analyserSrcRef.current = actx.createMediaElementSource(audio);
+        analyserSrcRef.current.connect(analyser);
         analyser.connect(actx.destination);
         const data = new Uint8Array(analyser.frequencyBinCount);
         const tick = () => {
@@ -312,7 +341,6 @@ export default function Home() {
       await new Promise<void>((resolve) => {
         const words = chunk.text.trim().split(/\s+/).length;
         let base = 0;
-        audio.onplaying = () => { base = reveal(chunk.text); setVoiceState("speaking"); setMood("talking"); };
         audio.ontimeupdate = () => {
           if (audio.duration > 0) {
             const idx = Math.min(words - 1, Math.floor((audio.currentTime / audio.duration) * words));
@@ -325,10 +353,13 @@ export default function Home() {
           URL.revokeObjectURL(url);
           if (audioRef.current === audio) audioRef.current = null;
           audio.removeAttribute("src");
-          if (actx) void actx.close();
           resolve();
         };
-        audio.play().catch(() => { reveal(chunk.text); resolve(); });
+        let revealedAudio = false;
+        const revealOnce = () => { if (!revealedAudio) { revealedAudio = true; base = reveal(chunk.text); } };
+        audio.onplaying = () => { revealOnce(); setVoiceState("speaking"); setMood("talking"); };
+        setTimeout(revealOnce, 2500); // never leave reply text invisible
+        audio.play().catch(() => { revealOnce(); resolve(); });
       });
     }
 
@@ -404,7 +435,11 @@ export default function Home() {
       if (!res.ok || !res.body) throw new Error("busy");
       const reader = res.body.getReader(); const decoder = new TextDecoder();
       for (;;) {
-        const chunk = await reader.read(); if (chunk.done) break;
+        const chunk = await Promise.race([
+          reader.read(),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Stream timed out")), 20000)),
+        ]);
+        if (chunk.done) break;
         const piece = toRoman(decoder.decode(chunk.value, { stream: true }));
         answer += piece;
         pending += piece;
@@ -412,6 +447,18 @@ export default function Home() {
       }
       flushSentences(true);
       if (!answer.trim()) pipe.push("AI busy hai, phir se bolo.");
+      // If speech reveal never happened, show the full text in chat anyway.
+      setTimeout(() => {
+        if (voiceGenRef.current === gen && answer.trim()) {
+          setMessages(prev => {
+            const last = prev[prev.length - 1];
+            if (last?.role === "assistant" && !last.content.trim()) {
+              return [...prev.slice(0, -1), { role: "assistant", content: answer.trim() }];
+            }
+            return prev;
+          });
+        }
+      }, 6000);
       streamDoneRef.current = true;
       await pipe.finish();
       if (voiceOpenRef.current && voiceGenRef.current === gen) {
@@ -421,6 +468,13 @@ export default function Home() {
     } catch {
       if (voiceOpenRef.current && voiceGenRef.current === gen) {
         setVoiceReply("Kuch gadbad ho gayi, phir se bolo."); setVoiceState("idle"); setMood("sad");
+        setMessages(prev => {
+          const last = prev[prev.length - 1];
+          if (last?.role === "assistant" && !last.content.trim()) {
+            return [...prev.slice(0, -1), { role: "assistant", content: "Kuch gadbad ho gayi, phir se bolo." }];
+          }
+          return prev;
+        });
       }
     } finally {
       clearTimeout(timeout); streamDoneRef.current = true; voiceAbortRef.current = null;
@@ -595,10 +649,19 @@ export default function Home() {
     startListening();
   }
 
-  function copy(text: string, index: number) {
-    navigator.clipboard.writeText(text);
-    setCopied(index);
-    setTimeout(() => setCopied(null), 1500);
+  async function copy(text: string, index: number) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        ok = document.execCommand("copy");
+        ta.remove();
+      } catch { ok = false; }
+    }
+    if (ok) { setCopied(index); setTimeout(() => setCopied(null), 1500); }
+    else { setCopyFailed(index); setTimeout(() => setCopyFailed(null), 2000); }
   }
 
   return (
@@ -637,7 +700,7 @@ export default function Home() {
               {m.role === "assistant" && m.content && (
                 <div className="msg-actions">
                   <button onClick={() => copy(m.content, i)} className="copy-btn" aria-label="Copy answer">
-                    {copied === i ? "✓ Copied" : "⧉ Copy"}
+                    {copied === i ? "✓ Copied" : copyFailed === i ? "Copy nahi hua" : "⧉ Copy"}
                   </button>
                 </div>
               )}
@@ -652,6 +715,8 @@ export default function Home() {
           <button type="button" onClick={openVoice} aria-label="Voice mode — bol ke baat karo" title="Voice" className="pill-icon"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg></button>
           <button type="button" onClick={() => { setWarOpen(true); setMood("surprised"); }} aria-label="DevOps War Room game" title="War Room" className="pill-icon war"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 4l11 11M20 4L9 15M14 4h6v6M4 14v6h6"/></svg></button>
           <textarea
+            ref={textareaRef}
+            maxLength={4000}
             value={input}
             onChange={(e) => { setInput(e.target.value); if (e.target.value.trim() && !loading) setMood("listening"); }}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
@@ -660,8 +725,8 @@ export default function Home() {
             aria-label="Message CuteBot"
           />
           <button
-            type={loading ? "button" : "submit"}
-            onClick={loading ? () => abortRef.current?.abort() : undefined}
+            type="button"
+            onClick={loading ? () => abortRef.current?.abort() : () => send(input)}
             disabled={!loading && !input.trim()}
             aria-label={loading ? "Stop generating" : "Send message"}
             className="send-btn"

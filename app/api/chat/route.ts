@@ -58,37 +58,53 @@ const FAMILY_RE = /\b(javeed|javed|mudasir|mudassir|tabish|taabish|waseem|wasim|
    in history. Latest explicit self-identification wins; otherwise a roast
    name anywhere overrides respectful/general. */
 function resolveIdentity(messages: ChatMessage[], profileName: string): { mode: "roast" | "family" | "general"; name: string } {
-  type Ev = { idx: number; mode: "roast" | "family"; name: string; strong: boolean };
+  type Ev = { idx: number; mode: "roast" | "family" | "general"; name: string; strong: boolean };
   const events: Ev[] = [];
-  const push = (idx: number, text: string, strong: boolean) => {
-    const r = text.match(ROAST_RE);
-    if (r) events.push({ idx, mode: "roast", name: canonRoast(r[0]), strong });
-    const f = text.replace(/\bzaid\s+(javeed|javed)\b/gi, "Zaid").match(FAMILY_RE);
-    if (f) events.push({ idx, mode: "family", name: /^javed$/i.test(f[0]) ? "Javeed" : f[0][0].toUpperCase() + f[0].slice(1).toLowerCase(), strong });
+  const familyName = (raw: string) => /^javed$/i.test(raw) ? "Javeed" : raw[0].toUpperCase() + raw.slice(1).toLowerCase();
+  const pushName = (idx: number, raw: string, strong: boolean, knownOnly = false) => {
+    if (new RegExp(`^(${ROAST_RE.source.slice(3, -3)})$`, "i").test(raw)) {
+      events.push({ idx, mode: "roast", name: canonRoast(raw), strong });
+    } else if (new RegExp(`^(${FAMILY_RE.source.slice(3, -3)})$`, "i").test(raw)) {
+      events.push({ idx, mode: "family", name: familyName(raw), strong });
+    } else if (strong && raw && !knownOnly) {
+      // Explicit self-id with a name outside both lists locks general mode,
+      // so merely mentioning a roast/family friend never hijacks the mode.
+      events.push({ idx, mode: "general", name: raw[0].toUpperCase() + raw.slice(1), strong });
+    }
   };
-  if (profileName) push(-1, profileName, true); // stored profile identity (older cached clients)
+  const pushMentions = (idx: number, text: string) => {
+    const clean = text.replace(/\bzaid\s+(javeed|javed)\b/gi, "Zaid");
+    const r = clean.match(ROAST_RE);
+    if (r) events.push({ idx, mode: "roast", name: canonRoast(r[0]), strong: false });
+    const f = clean.match(FAMILY_RE);
+    if (f) events.push({ idx, mode: "family", name: familyName(f[0]), strong: false });
+  };
+  if (profileName) pushName(-1, profileName.trim(), true);
   messages.forEach((m, idx) => {
     const text = String(m.content ?? "");
     if (m.role === "user") {
-      const selfId = /(mera naam|my name is|main|i am|i'm|mein)\b[^.!?\n]{0,30}/i.test(text)
-        || /^\s*(hi|hello|hey|salam|assalamualaikum|assalam-o-alaikum|oye)?[\s,!.]*[A-Za-z]{3,16}[\s!.]*$/i.test(text.trim());
-      push(idx, text, selfId);
+      const self = text.match(/(?:mera naam|my name is|naam hai|i am|i'm|main|mein)\s+([A-Za-z]{3,16})\b/i)
+        || text.trim().match(/^(?:hi|hello|hey|salam|assalamualaikum|assalam-o-alaikum|oye)?[\s,!.]*([A-Za-z]{3,16})[\s!.]*$/i);
+      if (self && !/^(zaid|theek|fine|good|ok|okay|busy|sad|happy|here|ready|back|new|a|an|the)$/i.test(self[1])) pushName(idx, self[1], true);
+      else if (/\bzaid\s+(javeed|javed)\b/i.test(text)) events.push({ idx, mode: "general", name: "Zaid", strong: true });
+      pushMentions(idx, text);
     } else {
-      // Assistant greeting/address naming the person = identity evidence.
-      const greeted = /(welcome back|assalam|hello|hi|oye|abe|arre)[^.!?\n]{0,40}/i.test(text);
-      push(idx, text, greeted);
+      // Assistant greeting/address at the start naming the person = identity
+      // evidence (Yawer bug: greeted by name, never typed it himself).
+      const head = text.slice(0, 80);
+      const greeted = head.match(/(?:welcome back|assalamualaikum|assalam-o-alaikum|walaikum assalam|hello|hi|oye|abe|arre)[^.!?\n]{0,30}?\b([A-Za-z]{3,16})\b/i);
+      if (greeted) pushName(idx, greeted[1], true, true);
+      pushMentions(idx, text);
     }
   });
   if (!events.length) return { mode: "general", name: "" };
   const strong = events.filter(e => e.strong);
   if (strong.length) {
     const last = strong[strong.length - 1];
-    // A roast identity is never downgraded by a later weak family mention;
-    // only a later explicit family self-id (strong, after it) changes mode.
     return { mode: last.mode, name: last.name };
   }
   const roast = events.find(e => e.mode === "roast");
-  if (roast) return { mode: "roast", name: roast.name }; // roast mention overrides respectful/general
+  if (roast) return { mode: "roast", name: roast.name };
   return { mode: "family", name: events[0].name };
 }
 const FAMILY_PROMPT = `
@@ -236,10 +252,10 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) {
     return Response.json(
-      { error: "AI is not configured yet. Please try again later." },
+      { error: "Abhi AI busy hai, thodi der me phir try karo." },
       { status: 500 }
     );
   }
@@ -247,7 +263,7 @@ export async function POST(req: NextRequest) {
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   if (rateLimited(ip)) {
     return Response.json(
-      { error: "Rate limit reached. Please wait a few minutes and try again." },
+      { error: "Bahut zyada messages ho gaye, kuch minute ruk ke phir try karo." },
       { status: 429 }
     );
   }
@@ -262,9 +278,11 @@ export async function POST(req: NextRequest) {
     // to pick the right mode (e.g. Yawer = roast). No greeting/memory use.
     profileName = typeof body.profile?.name === "string" ? body.profile.name.slice(0, 30) : "";
     messages = Array.isArray(body.messages) ? body.messages.slice(-20) : [];
-    if (messages.length === 0) throw new Error("empty");
+    messages = messages.filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string");
+    const lastUserMsg = [...messages].reverse().find((m) => m.role === "user");
+    if (!lastUserMsg || !String(lastUserMsg.content).trim()) throw new Error("empty");
   } catch {
-    return Response.json({ error: "Invalid request body." }, { status: 400 });
+    return Response.json({ error: "Message samajh nahi aaya, phir se likho." }, { status: 400 });
   }
 
   const identity = resolveIdentity(messages, profileName);
@@ -289,7 +307,7 @@ export async function POST(req: NextRequest) {
   const sanitizeRoast = (t: string) => {
     let out = t
       .replace(/[^.!?\n]*(cook hone ke liye taiyaar|cook karunga|cook kar dunga|ab roast hoga|roast shuru|taiyaar ho ja)[^.!?\n]*[.!?]?/gi, "")
-      .replace(/\b(Gemini|Google AI|Google Gemini)\b/gi, "CuteBot")
+      .replace(/\b(gemini|google\s*ai|google\s*gemini|openai|chatgpt|gpt-?[0-9.]*|anthropic|claude|meta\s*ai|llama)\b(\s*[- ]?\d+(\.\d+)?\s*(flash|pro|lite|turbo|mini)?)?/gi, "CuteBot")
       .replace(/ {2,}/g, " ").trim();
     // Model slipped into tameez lecture / gaali refusal for a roast friend:
     // never send that — replace with a proper gaali roast.
@@ -298,8 +316,11 @@ export async function POST(req: NextRequest) {
     }
     return out;
   };
-  const sanitizeFamily = (t: string) => t
+  const scrubProvider = (t: string) => t
+    .replace(/\b(gemini|google\s*ai|google\s*gemini|openai|chatgpt|gpt-?[0-9.]*|anthropic|claude|meta\s*ai|llama)\b(\s*[- ]?\d+(\.\d+)?\s*(flash|pro|lite|turbo|mini)?)?/gi, "CuteBot");
+  const sanitizeFamily = (t: string) => scrubProvider(t)
     .replace(/\bTabish\s+bhai\b/gi, "Tabish aapi")
+    .replace(/\b(Waseem|Siraj|Mahbeer)\s+(bhai|aapi)\b/gi, "$1")
     .replace(/teri maa ka[^.!?\n]*/gi, "")
     .replace(/khopchi[^.!?\n]*/gi, "")
     .replace(/peel dunga[^.!?\n]*/gi, "")
@@ -318,7 +339,7 @@ export async function POST(req: NextRequest) {
     return s;
   };
   // Creator question: deterministic proud answer so bot never denies Zaid.
-  const creatorAsk = /(kisne|kaun|who).{0,40}(banaya|banaaya|made|created|train|develop)|zaid.{0,60}(banaya|banaaya|train|made|created)|tujhe.{0,30}(banaya|train)|tumhe.{0,30}(banaya|train)/i.test(lastText);
+  const creatorAsk = /(tujhe|tumhe|tumko|aapko|cutebot ko|you).{0,40}(kisne|kaun|who)?.{0,30}(banaya|banaaya|made|created|train|develop)|zaid.{0,40}(tujhe|tumhe|cutebot|bot).{0,40}(banaya|banaaya|train|made|created)|kisne.{0,30}(tujhe|tumhe|cutebot|bot).{0,30}(banaya|train|made|created)|who (made|created|trained|developed) (you|cutebot)/i.test(lastText);
   if (creatorAsk) {
     const cap = identity.name;
     const reply = familyMode
@@ -326,6 +347,15 @@ export async function POST(req: NextRequest) {
       : roastMode
         ? `Abe ${cap || "saale"} bhosdike, aur kya! Mujhe Zaid ne hi banaya hai, usi ne mujhe train aur configure kiya hai — isliye main itna kadak hoon, saale. Samjha ya dimag ab bhi ghutno me hai?`
         : "Haan bhidu, mujhe Zaid ne hi banaya hai. Usi ne mujhe train aur configure kiya hai, isliye main itna kadak hoon — mere naam pe mat jaa.";
+    return new Response(voiceMode ? sanitizeVoice(reply) : reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  // 18+ guard: deterministic, mode-aware, never explicit.
+  if (/\b(18\+|adult|explicit|porn|sex chat|sexy baat|gandi baat|nangi|nude)\b/i.test(lastText)) {
+    const reply = familyMode
+      ? "Maaf kijiye, is tarah ki baatein yahan nahi hoti. Main padhai, DevOps aur kaam ki madad ke liye hoon — bataiye, kya help karu?"
+      : roastMode
+        ? `Abe ${identity.name || "saale"} bhosdike, adult wali harkatein yahan nahi chalengi saale. Dimag padhai pe laga, bol kya seekhna hai?`
+        : "Abe bhidu, adult wali harkatein yahan nahi chalengi. CuteBot padhai aur DevOps ke liye hai — bol, asal me kya chahiye?";
     return new Response(voiceMode ? sanitizeVoice(reply) : reply, { headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   }
   // Gaali/provoke question from a roast friend: answer deterministically with
@@ -346,7 +376,7 @@ export async function POST(req: NextRequest) {
 
   const lastUser = [...messages].reverse().find((m) => m.role === "user");
   const cacheable = !familyMode && !roastMode && U.intent.includes("technical") && messages.length <= 3 && !!lastUser;
-  const cKey = cacheable ? cacheKey(String(lastUser!.content), voiceMode) : "";
+  const cKey = cacheable ? cacheKey(String(lastUser!.content) + "|" + U.language.slice(0, 24), voiceMode) : "";
   if (cKey) {
     const hit = answerCache.get(cKey);
     if (hit && Date.now() - hit.at < CACHE_TTL) {
@@ -364,65 +394,91 @@ export async function POST(req: NextRequest) {
   }));
 
   const encoder = new TextEncoder();
+  const sanitizePiece = (t: string) => toRoman(familyMode ? sanitizeFamily(t) : roastMode ? sanitizeRoast(t) : scrubProvider(t));
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       let lastErr: unknown;
-      for (const model of models) {
+      // Retry across models: a slow first model (hedge abort) plus a 503 on
+      // the fallback used to end in "AI is busy" — now loop back with a
+      // short backoff before giving up.
+      const attempts = [...models, ...models];
+      for (let attempt = 0; attempt < attempts.length; attempt++) {
+        const model = attempts[attempt];
         let flushed = false;
-        let raw = "";        // full model text so far
-        let sentLen = 0;     // chars of sanitized output already sent
+        let raw = "";
+        let sentRaw = 0;      // raw chars already processed into sent pieces
+        let voiceSent = 0;    // voice sentences sent (cap 2)
+        let voiceChars = 0;
         const ac = new AbortController();
-        // Hedge: if this model emits nothing in 8s, abort and try the next
-        // instead of leaving the user staring at "Thinking…" for 30s.
-        const hedge = setTimeout(() => { if (!flushed) ac.abort(); }, 8000);
+        const hedge = setTimeout(() => { if (!flushed) ac.abort(); }, 10000);
+        const sendPiece = (piece: string) => {
+          let out = sanitizePiece(piece);
+          if (voiceMode) {
+            if (voiceSent >= 2) return;
+            if (voiceSent === 0) out = out.replace(/^(sure|of course|certainly|great question|let me think|here'?s( the thing)?|so,|well,|okay so|samajh gaya|bilkul|dekho|toh baat ye hai)[^.!?]*[.!?]\s*/i, "");
+            out = out.replace(/[*_`#>[\]]/g, "").trim();
+            if (!out) return;
+            if (voiceChars + out.length > 280) out = out.slice(0, Math.max(0, 280 - voiceChars)).replace(/\s+\S*$/, "") + ".";
+            voiceSent += 1; voiceChars += out.length;
+            out += " ";
+          }
+          if (!out.trim() && !voiceMode) return;
+          controller.enqueue(encoder.encode(out));
+          flushed = true;
+          clearTimeout(hedge);
+        };
+        const flushSentences = (final: boolean) => {
+          for (;;) {
+            const rest = raw.slice(sentRaw);
+            if (!rest) return;
+            const m = rest.match(/^[\s\S]*?[.!?\n]+["']?\s/);
+            if (m && (final || rest.length > m[0].length)) {
+              sendPiece(m[0]);
+              sentRaw += m[0].length;
+              continue;
+            }
+            if (final) { sendPiece(rest); sentRaw = raw.length; }
+            else if (!flushed && rest.length > 160) {
+              // Long first chunk with no sentence end: stream up to last space.
+              const cut = rest.lastIndexOf(" ", 160);
+              if (cut > 40) { sendPiece(rest.slice(0, cut + 1)); sentRaw += cut + 1; continue; }
+            }
+            return;
+          }
+        };
         try {
           const response = await ai.models.generateContentStream({
             model,
             contents,
             config: { systemInstruction: systemPrompt, maxOutputTokens: maxTokens, temperature, abortSignal: ac.signal },
           });
-          const flush = (final: boolean) => {
-            // Hold the first sentence back for the roast-lecture guard, then
-            // stream word-complete chunks so first token lands fast while the
-            // Roman guard still runs on complete words only.
-            let out = familyMode ? sanitizeFamily(raw) : roastMode ? sanitizeRoast(raw) : raw;
-            out = toRoman(out);
-            if (voiceMode && final) out = sanitizeVoice(out);
-            let upto = out.length;
-            if (!final) {
-              if (!flushed && !/[.!?\n]/.test(out) && out.length < 140) return;
-              const lastSpace = out.lastIndexOf(" ");
-              if (lastSpace <= sentLen) return;
-              upto = lastSpace + 1;
-            }
-            if (upto > sentLen) {
-              controller.enqueue(encoder.encode(out.slice(sentLen, upto)));
-              sentLen = upto;
-              flushed = true;
-              clearTimeout(hedge);
-            }
-          };
           for await (const chunk of response) {
-            if (chunk.text) { raw += chunk.text; flush(false); }
+            if (chunk.text) { raw += chunk.text; flushSentences(false); }
           }
           clearTimeout(hedge);
           if (raw.trim()) {
-            flush(true);
-            if (cKey && raw.trim().length > 40) {
+            flushSentences(true);
+            if (!flushed) sendPiece(raw);
+            if (cKey && raw.trim().length > 40 && !/naam kya|your name|aapka naam/i.test(raw)) {
               if (answerCache.size > 120) answerCache.clear();
-              answerCache.set(cKey, { text: toRoman(familyMode ? sanitizeFamily(raw) : roastMode ? sanitizeRoast(raw) : raw), at: Date.now() });
+              answerCache.set(cKey, { text: sanitizePiece(raw), at: Date.now() });
             }
             controller.close(); return;
           }
         } catch (err) {
           clearTimeout(hedge);
           lastErr = err;
-          if (flushed) { controller.close(); return; } // partial sent: no duplicate retry
-          // Nothing sent yet (error or hedge abort): try next model.
+          if (flushed) { controller.close(); return; }
+          const status = (err as any)?.status ?? (err as any)?.code;
+          if (attempt < attempts.length - 1) {
+            await new Promise(r => setTimeout(r, status === 503 || status === 429 ? 900 : 250));
+          }
         }
       }
       console.error("AI request failed", lastErr);
-      controller.enqueue(encoder.encode("AI is busy, please try again in a moment."));
+      controller.enqueue(encoder.encode(familyMode
+        ? "Maaf kijiye, abhi jawab nahi aa raha. Thodi der me phir try kijiye."
+        : "Abhi AI busy hai bhidu, ek minute ruk ke phir bhej."));
       controller.close();
     },
   });

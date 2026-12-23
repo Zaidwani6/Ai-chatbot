@@ -30,6 +30,7 @@ async function transcribe(apiKey: string, model: string, base64: string, mime: s
     {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         contents: [{
           role: "user",
@@ -54,7 +55,7 @@ async function transcribe(apiKey: string, model: string, base64: string, mime: s
 export async function GET() { return Response.json({ ok: true, service: "cutebot-stt" }); }
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "Voice unavailable." }, { status: 500 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   if (rateLimited(ip)) return Response.json({ error: "Too many voice requests." }, { status: 429 });

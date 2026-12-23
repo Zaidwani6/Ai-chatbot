@@ -47,6 +47,7 @@ async function synth(apiKey: string, model: string, text: string, withStyle: boo
     {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+      signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         contents: [{ role: "user", parts: [part] }],
         generationConfig: {
@@ -70,7 +71,7 @@ async function synth(apiKey: string, model: string, text: string, withStyle: boo
 export async function GET() { return Response.json({ ok: true, service: "cutebot-voice" }); }
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = process.env.AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "Voice unavailable." }, { status: 500 });
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   if (rateLimited(ip)) return Response.json({ error: "Too many voice requests." }, { status: 429 });

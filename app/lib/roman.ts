@@ -97,6 +97,11 @@ const ARABIC: Record<string, string> = {
 
 export function toRoman(text: string): string {
   if (!text) return text;
+  // Preserve fenced code blocks exactly (indentation/spacing matter there).
+  if (text.includes("```")) {
+    return text.split(/(```[\s\S]*?(?:```|$))/g)
+      .map(part => part.startsWith("```") ? part : toRoman(part)).join("");
+  }
   let s = text;
   if (/[\u0900-\u097F]/.test(s)) {
     s = s.replace(/[\u0900-\u097F]+/g, (w) => devWord(w));

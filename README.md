@@ -2,7 +2,7 @@
 
 A simple AI chat assistant showcase: ask questions about **DevOps, AWS Cloud, Linux and CI/CD** (or anything general) and get streaming answers. Built by **Zaid Javeed** as a portfolio project showing LLM API integration, streaming, secret management, rate limiting, and CI/CD deployment.
 
-**Live demo:** https://ai-chatbot-haseeb-portfolio.vercel.app
+**Live demo:** https://cutebot-zaid.vercel.app
 
 ## Personality
 
@@ -21,14 +21,14 @@ Visitor ──▶ Next.js chat UI (app/page.tsx)
               │  POST /api/chat  { messages: [...] }
               ▼
             API route (app/api/chat/route.ts)  ── server only
-              │  • reads GEMINI_API_KEY from env (never in browser / git)
+              │  • reads the AI API key from env (never in browser / git)
               │  • basic in-memory rate limit (20 req / IP / 10 min)
               │  • DevOps/Cloud system prompt
               ▼
             AI API ── streaming reply ──▶ UI renders word-by-word
 ```
 
-- **Frontend:** Next.js App Router + TypeScript, premium white/black/orange design, suggested DevOps prompts, copy-answer button, dark/light toggle.
+- **Frontend:** Next.js App Router + TypeScript, clean black/white/grey design, suggested DevOps prompts, copy-answer button, dark/light toggle.
 - **Backend:** One API route, no database, no auth — deliberately simple showcase scope.
 - **AI:** Server-side AI API, streamed replies.
 - **Secrets:** API key only in environment variables (`.env.local` locally, Vercel env vars in production). `.env*` is gitignored except `.env.example`.
@@ -47,9 +47,9 @@ Get an API key from your AI provider and keep it server-side only.
 
 1. Push this repo to GitHub.
 2. Go to https://vercel.com → **Add New → Project** → import the GitHub repo. Framework preset: Next.js (auto-detected).
-3. In **Environment Variables**, add `GEMINI_API_KEY` = your key (Production + Preview).
+3. In **Environment Variables**, add `AI_API_KEY` = your key (Production + Preview).
 4. Click **Deploy**. You get a free `https://<project>.vercel.app` domain.
-5. Every `git push` to `main` auto-deploys a new version (CI/CD). Pull requests get preview URLs.
+5. Deployments are done manually from the Vercel dashboard/CLI.
 
 Optional custom domain: Vercel → Project → Settings → Domains → add e.g. `ai.yourdomain.tech` and create the DNS record Vercel shows.
 
@@ -57,8 +57,8 @@ Optional custom domain: Vercel → Project → Settings → Domains → add e.g.
 
 | Variable | Required | Notes |
 |---|---|---|
-| `GEMINI_API_KEY` | Yes | AI API key. Server-side only. |
-| `GEMINI_MODEL` | No | Defaults to `gemini-3.5-flash-lite (fallback gemini-3.8-flash)`. |
+| `AI_API_KEY` | Yes | AI API key. Server-side only. |
+| `AI_MODEL` | No | Optional model override. |
 
 ## Notes / limits
 

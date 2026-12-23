@@ -109,7 +109,8 @@ export function WarRoom({ onClose, onMood, onFinish }: {
   const [done, setDone] = useState(false);
   const finishedRef = useRef(false);
 
-  useEffect(() => { onMood("surprised"); }, [onMood]);
+  useEffect(() => { onMood("surprised"); // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   useEffect(() => {
     if (done || picked) return;
     if (time <= 0) {
