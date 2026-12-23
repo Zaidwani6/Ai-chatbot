@@ -167,8 +167,8 @@ export default function Home() {
     const prevUser = [...messages].reverse().find((m) => m.role === "user");
     const isRepeat = !!prevUser && norm(prevUser.content) === norm(question);
     // Roast name anywhere in history (incl. assistant greeting) wins for mood.
-    const roastMode = [...messages, { role: "user" as const, content: question }].some((m) => /\b(ahsan|ahsaan|aman|amaan|jassim|jasim|jaseem|tawkeer|tawqir|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|sharik|yawer|yawar|yaawar|yaver|muneeb|munib|faiq|faik|irtiza|irteza|khalid)\b/i.test(m.content));
-    const familyMode = !roastMode && [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(javeed|javed|mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj|mahbeer|mahbir)\b/i.test(m.content));
+    const roastMode = [...messages, { role: "user" as const, content: question }].some((m) => /\b(ahsan|ahsaan|aman|amaan|jassim|jasim|jaseem|tawkeer|tawqir|tauqeer|haseeb|hasib|zuhaib|zohaib|shariq|sharik|yawer|yawar|yaawar|yaver|muneeb|munib|faiq|faik|irtiza|irteza|khalid|mahbeer|mahbir)\b/i.test(m.content));
+    const familyMode = !roastMode && [...messages, { role: "user" as const, content: question }].some((m) => m.role === "user" && /\b(javeed|javed|mudasir|mudassir|tabish|taabish|waseem|wasim|vasim|siraj)\b/i.test(m.content));
     const isRude = !familyMode && /harami|sale|saale|beadab|gadha|nalayak|bakwaas|chup|pagal|bewakoof|teri maa|khopchi|bhosd|bosd|gaali de|dum nahi/i.test(question);
     const userMood = detectMood(question);
     setSendPulse((n) => n + 1);
